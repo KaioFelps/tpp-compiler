@@ -4,14 +4,17 @@ use itertools::Itertools;
 use log::warn;
 use std::{collections::HashMap, fmt::Display, ops::Deref, sync::LazyLock};
 
-use crate::token::{OwnedToken, TokenKind};
+use crate::{
+    span::Span,
+    token::{OwnedToken, TokenKind},
+};
 
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum ErrorMessagesSection {
     Global,
     Lexer,
     Parser,
-    // SemanticError,
+    Semantic,
     // CodeGenError,
 }
 
@@ -22,7 +25,7 @@ impl<T: AsRef<str>> From<T> for ErrorMessagesSection {
             "GlobalErrors" | "globalerrors" => Self::Global,
             "LexerErrors" | "lexererrors" => Self::Lexer,
             "ParserErrors" | "parsererrors" => Self::Parser,
-            // "semanticerror" => Self::SemanticError,
+            "SemanticErrors" | "semanticerrors" => Self::Semantic,
             // "codegenerror" => Self::CodeGenError,
             _ => panic!("Um erro não registrado tentou ser convertido em uma variante de `ErrorSection`: {value}"),
         }
@@ -35,7 +38,7 @@ impl Display for ErrorMessagesSection {
             ErrorMessagesSection::Global => "GlobalError".to_string(),
             ErrorMessagesSection::Lexer => "LexerError".to_string(),
             ErrorMessagesSection::Parser => "ParserError".to_string(),
-            // ErrorSection::SemanticError => "SemanticError".to_string(),
+            ErrorMessagesSection::Semantic => "SemanticError".to_string(),
             // ErrorSection::CodeGenError => "CodeGenError".to_string(),
         };
 
@@ -123,6 +126,10 @@ pub enum ErrorKind {
         /// - `{extra_tok:col}` is replaced with `OwnedToken::col_number`
         extra_token: Option<OwnedToken>,
     },
+    Semantic {
+        file: String,
+        current_span: Option<Span>,
+    },
 }
 
 // moved stuff into inner to the heap because rust compiler was warning this error was too large (~128 bytes)
@@ -183,6 +190,14 @@ impl TppCompilerError {
         }))
     }
 
+    pub fn new_semantic<T: ToString>(key: T, force_key: bool, file: String, current_span: Option<Span>) -> Self {
+        Self(Box::new(TppCompilerErrorInner {
+            key: key.to_string(),
+            force_key,
+            kind: ErrorKind::Semantic { file, current_span },
+        }))
+    }
+
     pub fn with_file(mut self, file: String) -> Self {
         self.set_file(file);
         self
@@ -190,12 +205,9 @@ impl TppCompilerError {
 
     pub fn set_file(&mut self, new_file: String) {
         match &mut self.0.kind {
-            ErrorKind::Global { file, .. } | ErrorKind::Lexer { file, .. } => {
-                *file = Some(new_file);
-            }
-            ErrorKind::Parser { file, .. } => {
-                *file = new_file;
-            }
+            ErrorKind::Global { file, .. } | ErrorKind::Lexer { file, .. } => *file = Some(new_file),
+            ErrorKind::Parser { file, .. } => *file = new_file,
+            ErrorKind::Semantic { file, .. } => *file = new_file,
         };
     }
 
@@ -231,6 +243,7 @@ impl Display for TppCompilerError {
             ErrorKind::Global { .. } => ErrorMessagesSection::Global,
             ErrorKind::Lexer { .. } => ErrorMessagesSection::Lexer,
             ErrorKind::Parser { .. } => ErrorMessagesSection::Parser,
+            ErrorKind::Semantic { .. } => ErrorMessagesSection::Semantic,
         };
 
         let mut content = if let Some(message) = ERROR_MESSAGES
@@ -244,6 +257,9 @@ impl Display for TppCompilerError {
 
         match &self.0.kind {
             ErrorKind::Global { file } => content = content.replace("{file}", file.as_deref().unwrap_or_default()),
+            ErrorKind::Semantic { file, current_span } => {
+                todo!()
+            }
             ErrorKind::Parser {
                 file,
                 extra_token,
@@ -409,3 +425,5 @@ impl std::error::Error for AnyErrorsBag {
         None
     }
 }
+
+pub type TppResult<T> = Result<T, TppCompilerError>;
