@@ -1,4 +1,4 @@
-use crate::token::Token;
+use crate::{parser::CstNode, token::Token};
 
 /// Lightweight reference to a literal value from the source-code.
 #[derive(Debug, Clone)]
@@ -32,6 +32,22 @@ impl From<&Token<'_>> for Span {
             length: value.value().len(),
             value_begin_byte_pos: value.value_begin_pos(),
         }
+    }
+}
+
+impl From<&CstNode<'_>> for Span {
+    fn from(node: &CstNode<'_>) -> Self {
+        // The span of a node goes from the first token of it until the last one, since it
+        // must englobe the whole code snippet that originated that node subtree.
+
+        if let Some(first) = node.get_first_token()
+            && let Some(last) = node.get_last_token()
+        {
+            let first: Span = first.into();
+            return first.merge(last.into());
+        }
+
+        Span::dummy()
     }
 }
 
