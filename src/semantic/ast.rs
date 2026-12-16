@@ -1,0 +1,124 @@
+use crate::semantic::span::Span;
+use crate::semantic::symbols::{SymTableId, SymbolId};
+
+#[derive(Default)]
+pub enum DataType {
+    Integer,
+    Float,
+    Tuple(Vec<DataType>),
+    ArrayOf(Box<DataType>, Option<usize>),
+    Void,
+    #[default]
+    Unresolved,
+}
+
+pub enum UnaryOperator {
+    Not,
+}
+
+pub enum BinaryOperator {
+    Mult,
+    Div,
+    Sum,
+    Sub,
+    And,
+    Or,
+    LessThan,
+    GreaterThan,
+    LessOrEq,
+    GreaterOrEq,
+    EqualTo,
+}
+
+pub struct Program {
+    declarations: Vec<Decl>,
+}
+
+pub enum Decl {
+    Var {
+        s_id: SymbolId,
+        identifier: String,
+        d_type: DataType,
+        d_type_cast: Option<DataType>,
+        span: Span,
+    },
+    VarInit {
+        targets_s_ids: Vec<SymbolId>,
+        targets_values: Vec<Expr>,
+        span: Span,
+    },
+    Func {
+        s_id: SymbolId,
+        identifier: String,
+        return_type: DataType,
+        return_type_cast: Option<DataType>,
+        /// The parameters of a function declaration are actually variables
+        /// from the function's (scope) symbol table
+        parameters: Vec<SymbolId>,
+        span: Span,
+        block: Block,
+    },
+}
+
+pub enum Expr {
+    Unary {
+        operator: UnaryOperator,
+        operand: Box<Expr>,
+        /// The span from the source-code where this unary expression is at
+        span: Span,
+    },
+    Binary {
+        operator: BinaryOperator,
+        left_hand: Box<Expr>,
+        right_hand: Box<Expr>,
+        /// The span from the source-code where this unary expression is at
+        span: Span,
+    },
+    Literal(DataType, Span),
+    Variable {
+        s_id: SymbolId,
+        /// The span from the source-code where the access to this variable occurs
+        access_span: Span,
+    },
+    FuncCall {
+        s_id: SymbolId,
+        params: Vec<Expr>,
+        /// The span from the source-code where this function call occurs
+        span: Span,
+    },
+    Tuple(Vec<Expr>, Span),
+    ArrayInit(Vec<Expr>, Span),
+}
+
+// "ação" in the TPP grammar
+pub enum Statement {
+    Expr(Expr),
+    Attribution {
+        targets_s_ids: Vec<SymbolId>,
+        targets_values: Vec<Expr>,
+    },
+    If {
+        condition: Box<Expr>,
+        block: Block,
+        else_stmt: Option<ElseStatement>,
+    },
+    Loop {
+        stop_cond: Box<Expr>,
+        block: Block,
+    },
+    // TODO: must check this symbol id belongs to a varialbe, not to a function
+    // and emit an error if so
+    Read(SymbolId),
+    Write(Expr),
+    Return(Vec<Expr>),
+}
+
+pub struct Block {
+    symbol_table: SymTableId,
+    body: Vec<Statement>,
+}
+
+pub struct ElseStatement {
+    condition: Option<Box<Expr>>,
+    block: Block,
+}
