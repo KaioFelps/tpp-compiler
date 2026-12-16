@@ -6,7 +6,7 @@ use std::{
 
 #[allow(unused)]
 use crate::semantic::SemanticAnalyser;
-use crate::semantic::span::Span;
+use crate::span::Span;
 
 // must start at 1 because this is the first ID to ever exist
 static SYMBOL_TABLES_ID_KEEPER: AtomicU32 = AtomicU32::new(1);

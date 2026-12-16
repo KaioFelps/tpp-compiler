@@ -1,6 +1,7 @@
 use crate::token::Token;
 
 /// Lightweight reference to a literal value from the source-code.
+#[derive(Debug, Clone)]
 pub struct Span {
     /// The line it is in the source-code
     line: usize,

@@ -3,6 +3,7 @@ mod errors;
 mod lexer;
 mod parser;
 mod semantic;
+mod span;
 mod token;
 
 use crate::{
