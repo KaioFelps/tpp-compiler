@@ -47,7 +47,12 @@ pub enum Decl {
         span: Span,
     },
     VarInit {
-        targets_s_ids: Vec<SymbolId>,
+        /// The variables that are being initialized.
+        ///
+        /// ## Note
+        /// Each target is an [`Expr::Variable`] rather than a [`SymbolId`], because it
+        /// can be an indexed array initialization.
+        targets: Vec<Expr>,
         targets_values: Vec<Expr>,
         span: Span,
     },
@@ -97,8 +102,15 @@ pub enum Expr {
 // "ação" in the TPP grammar
 pub enum Statement {
     Expr(Expr),
+    /// A local variable declaration (one entry per declared name).
+    Decl(Vec<Decl>),
     Attribution {
-        targets_s_ids: Vec<SymbolId>,
+        /// The variables that are being set.
+        ///
+        /// ## Note
+        /// Each target is an [`Expr::Variable`] rather than a [`SymbolId`], because it
+        /// can be an indexed array initialization.
+        targets: Vec<Expr>,
         targets_values: Vec<Expr>,
     },
     If {
@@ -112,7 +124,7 @@ pub enum Statement {
     },
     // TODO: must check this symbol id belongs to a varialbe, not to a function
     // and emit an error if so
-    Read(SymbolId),
+    Read(Expr),
     Write(Expr),
     Return(Vec<Expr>),
 }
