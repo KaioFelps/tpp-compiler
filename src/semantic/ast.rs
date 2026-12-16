@@ -1,5 +1,9 @@
-use crate::semantic::span::Span;
+use crate::cli::Args;
+use crate::errors::TppResult;
+use crate::parser::CstNode;
+use crate::semantic::SemanticAnalyser;
 use crate::semantic::symbols::{SymTableId, SymbolId};
+use crate::span::Span;
 
 #[derive(Default)]
 pub enum DataType {
@@ -121,4 +125,17 @@ pub struct Block {
 pub struct ElseStatement {
     condition: Option<Box<Expr>>,
     block: Block,
+}
+
+/// Tree-shakes away intermediary [`CstNode`]s and parses the remaining tree
+/// to the structured AST nodes.
+///
+/// # Errors
+/// It emits errors unless it's irrecoverable such that it is impossible to continue parsing the AST.
+pub fn tree_shake(args: &Args, analyser: &mut SemanticAnalyser, cst_root: CstNode<'_>) -> TppResult<Program> {
+    if !cst_root.is_root() {
+        todo!("key faltando");
+        return Err(analyser.generate_error("key", None));
+    }
+    todo!()
 }
