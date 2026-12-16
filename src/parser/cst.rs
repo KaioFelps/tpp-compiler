@@ -8,7 +8,7 @@ use crate::{
 };
 
 #[derive(Debug)]
-pub(super) enum CstNodeKind<'this> {
+pub enum CstNodeKind<'this> {
     NonTerminal(NonTerminal),
     Terminal(Token<'this>),
 }
@@ -70,5 +70,13 @@ impl<'this> CstNode<'this> {
 
     pub fn is_root(&self) -> bool {
         self.is_root
+    }
+
+    pub fn kind(&self) -> &CstNodeKind {
+        &self.kind
+    }
+
+    pub fn children(&self) -> &[CstNode<'this>] {
+        &self.children
     }
 }
