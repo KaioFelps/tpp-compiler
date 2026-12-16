@@ -25,27 +25,27 @@ impl From<Token<'_>> for Span {
 }
 
 impl Span {
-    fn get_line(&self) -> usize {
+    pub fn get_line(&self) -> usize {
         self.line
     }
 
-    fn get_col(&self) -> usize {
+    pub fn get_col(&self) -> usize {
         self.col
     }
 
-    fn get_value_begin_byte_pos(&self) -> usize {
+    pub fn get_value_begin_byte_pos(&self) -> usize {
         self.value_begin_byte_pos
     }
 
-    fn get_length(&self) -> usize {
+    pub fn get_length(&self) -> usize {
         self.length
     }
 
-    fn slice<'a>(&'a self, source_code: &'a String) -> &'a str {
+    pub fn slice<'a>(&'a self, source_code: &'a String) -> &'a str {
         &source_code[self.value_begin_byte_pos..self.length]
     }
 
-    fn merge(self, other_span: Span) -> Span {
+    pub fn merge(self, other_span: Span) -> Span {
         let (former, latter) = if self.line <= other_span.line {
             (self, other_span)
         } else {

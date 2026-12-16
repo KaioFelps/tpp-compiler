@@ -47,11 +47,11 @@ impl Display for ErrorMessagesSection {
 }
 
 /// The _ini_ config for each error kind
-const ERROR_MESSAGES_DESCRIPTORS: [&str; 3] = [
+const ERROR_MESSAGES_DESCRIPTORS: [&str; 4] = [
     include_str!("errors/GlobalErrorMessages.properties"),
     include_str!("errors/LexerErrorMessages.properties"),
     include_str!("errors/ParserErrorMessages.properties"),
-    // include_str!("tppsema/SemaErrorMessages.properties"),
+    include_str!("errors/SemaErrorMessages.properties"),
     // include_str!("tppcodegen/CodeGenErrorMessages.propertie"),
 ];
 
@@ -128,11 +128,31 @@ pub enum ErrorKind {
     },
     Semantic {
         file: String,
+        /// A span of the source-code snippet that triggered this semantic error.
+        ///
+        /// ## Usage
+        /// - `{span:col}` is replaced with `Span::col` (if some)
+        /// - `{span:line}` is replaced with `Span::line` (if some)
         current_span: Option<Span>,
+        /// A extra span of some source-code snippet that might provide some context and
+        /// enhance the error message.
+        ///
+        /// ## Usage
+        /// - `{ext_span:col}` is replaced with `Span::col` (if some)
+        /// - `{ext_span:line}` is replaced with `Span::line` (if some)
+        extra_span: Option<Span>,
+        /// Extra arguments that might be passed to the message in the _ini_ files.
+        ///
+        /// ## Usage
+        /// Every element of `args` is a tuple in the format (key, value).
+        /// Every `{key}` will be replaced with the respective `value` in the _ini_
+        /// messages.
+        args: Vec<(&'static str, String)>,
     },
 }
 
-// moved stuff into inner to the heap because rust compiler was warning this error was too large (~128 bytes)
+// moved stuff into this inner struct and then to the heap because rust compiler
+// was complaining that this error was too large to be kept in the stack (~128 bytes)
 #[derive(Debug, Clone)]
 struct TppCompilerErrorInner {
     kind: ErrorKind,
@@ -190,11 +210,22 @@ impl TppCompilerError {
         }))
     }
 
-    pub fn new_semantic<T: ToString>(key: T, force_key: bool, file: String, current_span: Option<Span>) -> Self {
+    pub fn new_semantic<T: ToString>(
+        key: T,
+        force_key: bool,
+        file: String,
+        current_span: Option<Span>,
+        extra_span: Option<Span>,
+    ) -> Self {
         Self(Box::new(TppCompilerErrorInner {
             key: key.to_string(),
             force_key,
-            kind: ErrorKind::Semantic { file, current_span },
+            kind: ErrorKind::Semantic {
+                file,
+                current_span,
+                extra_span,
+                args: Vec::new(),
+            },
         }))
     }
 
@@ -231,6 +262,38 @@ impl TppCompilerError {
         self.0.key = new_error_key.to_string();
         self
     }
+
+    pub fn with_current_span(mut self, new_current_span: Span) -> Self {
+        match &mut self.0.kind {
+            ErrorKind::Semantic { current_span, .. } => *current_span = Some(new_current_span),
+            _ => (),
+        };
+
+        self
+    }
+
+    pub fn with_extra_span(mut self, new_extra_span: Span) -> Self {
+        match &mut self.0.kind {
+            ErrorKind::Semantic { extra_span, .. } => *extra_span = Some(new_extra_span),
+            _ => (),
+        };
+
+        self
+    }
+
+    /// Appends an extra argument to the error if (and only if) it's a [`ErrorKind::Semantic`] (but consuming `self`).
+    pub fn with_extra_arg<V: ToString>(mut self, key: &'static str, value: V) -> Self {
+        self.set_extra_arg(key, value);
+        self
+    }
+
+    /// Appends an extra argument to the error if (and only if) it's a [`ErrorKind::Semantic`].
+    pub fn set_extra_arg<V: ToString>(&mut self, key: &'static str, value: V) {
+        match &mut self.0.kind {
+            ErrorKind::Semantic { args, .. } => args.push((key, value.to_string())),
+            _ => (),
+        };
+    }
 }
 
 impl Display for TppCompilerError {
@@ -257,8 +320,29 @@ impl Display for TppCompilerError {
 
         match &self.0.kind {
             ErrorKind::Global { file } => content = content.replace("{file}", file.as_deref().unwrap_or_default()),
-            ErrorKind::Semantic { file, current_span } => {
-                todo!()
+            ErrorKind::Semantic {
+                file,
+                current_span,
+                extra_span,
+                args,
+            } => {
+                content = content.replace("{file}", file.deref());
+
+                if let Some(span) = current_span {
+                    content = content
+                        .replace("{span:line}", &span.get_line().to_string())
+                        .replace("{span:col}", &span.get_col().to_string());
+                }
+
+                if let Some(span) = extra_span {
+                    content = content
+                        .replace("{span:extra_line}", &span.get_line().to_string())
+                        .replace("{span:extra_col}", &span.get_col().to_string());
+                }
+
+                for (key, value) in args {
+                    content = content.replace(&format!("{{{key}}}"), value);
+                }
             }
             ErrorKind::Parser {
                 file,

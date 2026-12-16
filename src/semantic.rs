@@ -34,6 +34,6 @@ impl SemanticAnalyser {
     }
 
     pub fn generate_error<T: ToString>(&self, key: T, span: Option<Span>) -> TppCompilerError {
-        TppCompilerError::new_semantic(key, self.force_error_key, self.source_code_file.clone(), span)
+        TppCompilerError::new_semantic(key, self.force_error_key, self.source_code_file.clone(), span, None)
     }
 }
