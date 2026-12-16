@@ -141,6 +141,9 @@ fn run() -> anyhow::Result<()> {
         } else {
             let tokens = lex_source_code(&args, file, source_code)?;
             let output = parse_source_code(&args, file, tokens)?;
+            let shall_stop_at_parser = args
+                .stop_at_step
+                .is_some_and(|stop_at| matches!(stop_at, CompilerStepStop::Parser));
 
             match output {
                 ParserOutput::Failure(errors_bag) => return Err(anyhow!(errors_bag)),
@@ -158,7 +161,7 @@ fn run() -> anyhow::Result<()> {
 
                     return Err(anyhow!(errors_bag));
                 }
-                ParserOutput::Success(cst) => {
+                ParserOutput::Success(cst) if shall_stop_at_parser => {
                     if args.output_cst {
                         export_cst_graphviz(&args, file, &cst)?;
 
@@ -191,6 +194,7 @@ fn run() -> anyhow::Result<()> {
                     );
                     println!("{success_warn}");
                 }
+                ParserOutput::Success(_cst) => (),
             };
         }
     }
