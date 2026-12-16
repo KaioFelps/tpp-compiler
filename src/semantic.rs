@@ -2,8 +2,9 @@ use log::error;
 
 use crate::{
     errors::{TppCompilerError, TppCompilerErrorsBag},
+    parser::CstNode,
     semantic::{
-        ast::DataType,
+        ast::{DataType, Program, tree_shake},
         symbols::{SymTableId, SymbolEntry, SymbolId, SymbolTable},
     },
     span::Span,
@@ -11,6 +12,13 @@ use crate::{
 
 mod ast;
 mod symbols;
+
+#[derive(Debug)]
+pub enum AstOutput {
+    Success(Program),
+    PartialFailure(Program, TppCompilerErrorsBag),
+    Failure(TppCompilerErrorsBag),
+}
 
 pub struct SemanticAnalyser {
     master_vec: Vec<SymbolTable>,
@@ -36,16 +44,39 @@ impl SemanticAnalyser {
         }
     }
 
+    /// Tries to tree-shake the `cst_root` into an AST. If it results in a (partial) failure,
+    /// the current error bag is taken away from this semantic analyser, but it may still be used
+    /// to analyse the AST.
+    pub fn build_ast(&mut self, cst_root: CstNode<'_>) -> AstOutput {
+        match tree_shake(self, cst_root) {
+            Ok(program) if self.errors_bag.is_empty() => AstOutput::Success(program),
+            Ok(program) => AstOutput::PartialFailure(program, self.take_errors()),
+            Err(err) => {
+                self.emit_error(err);
+                AstOutput::Failure(self.take_errors())
+            }
+        }
+    }
+
+    fn take_errors(&mut self) -> TppCompilerErrorsBag {
+        std::mem::replace(&mut self.errors_bag, TppCompilerErrorsBag::new())
+    }
+
     pub fn get_symbols_table_mut(&mut self, id: SymTableId) -> Option<&mut SymbolTable> {
-        self.master_vec.get_mut(id.0 as usize)
+        self.master_vec.get_mut(id.into_index())
     }
 
     pub fn emit_error(&mut self, error: TppCompilerError) {
         self.errors_bag.append_error(error);
     }
 
-    pub fn generate_error<T: ToString>(&self, key: T, span: Option<Span>) -> TppCompilerError {
+    fn generate_error<T: ToString>(&self, key: T, span: Option<Span>) -> TppCompilerError {
         TppCompilerError::new_semantic(key, self.force_error_key, self.source_code_file.clone(), span, None)
+    }
+
+    fn generate_unexpected_err(&self, node: &CstNode<'_>) -> TppCompilerError {
+        let node_span = node.into();
+        self.generate_error("ERR-SEM-INESPERADO", Some(node_span))
     }
 
     fn current_scope(&self) -> SymTableId {
@@ -62,19 +93,19 @@ impl SemanticAnalyser {
     }
 
     /// Creates a new scope nested in the current one and enters it.
-    pub fn enter_scope(&mut self) -> SymTableId {
+    pub fn enter_new_scope(&mut self) -> SymTableId {
         let id = self.new_table();
         self.scope_stack.push(id.clone());
         id
     }
 
     /// Enters a scope that already exists (e.g., the one that [`declare_function`](Self::declare_function) created).
-    pub fn push_scope(&mut self, id: SymTableId) {
+    pub fn enter_existing_scope(&mut self, id: SymTableId) {
         self.scope_stack.push(id);
     }
 
     /// Leaves the innermost scope. (I.e., goes one scope up.)
-    pub fn exit_scope(&mut self) {
+    pub fn exit_current_scope(&mut self) {
         if self.scope_stack.len() <= 1 {
             error!("[Semantic Analyser :: exit_scope] tentou sair do escopo global, mas isso não deveria acontecer.");
             return;
@@ -83,7 +114,7 @@ impl SemanticAnalyser {
         self.scope_stack.pop();
     }
 
-    /// Declares a variable (or parameter) in the current scope.
+    /// Declares a variable (or parameter) in the current scope (symbol table).
     pub fn declare_variable(&mut self, name: &str, decl_span: Span, d_type: &DataType, initialized: bool) -> SymbolId {
         let id = SymbolId::new();
         let entry = SymbolEntry::Variable {
@@ -116,7 +147,7 @@ impl SemanticAnalyser {
             def_span,
         };
         let scope = self.current_scope();
-        self.master_vec[scope.0 as usize].insert(entry);
+        self.master_vec[scope.into_index()].insert(entry);
         (id, symbol_table)
     }
 
@@ -126,7 +157,7 @@ impl SemanticAnalyser {
     pub fn resolve(&self, name: &str) -> Option<SymbolId> {
         let mut scope = Some(self.current_scope());
         while let Some(id) = scope {
-            let table = &self.master_vec[id.0 as usize];
+            let table = &self.master_vec[id.into_index()];
             if let Some(symbol) = table.lookup(name) {
                 return Some(symbol);
             }
