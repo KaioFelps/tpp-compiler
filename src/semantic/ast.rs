@@ -10,14 +10,33 @@ pub enum DataType {
     Integer,
     Float,
     Tuple(Vec<DataType>),
+    /// The representation of a multidimentional type.
+    ///
+    /// ## Example
+    /// For `integer foo[10]`, `foo`'s type would be represented as `DataType::ArrayOf(Box::new(DataType::Integer), Some(10))`.
+    ///
+    /// For `integer foo[]`, `foo`'s type would be represented as `DataType::ArrayOf(Box::new(DataType::Integer), None)`.
+    ///
+    /// For `integer foo[][]`, `foo`'s type would be represented as `DataType::ArrayOf(Box::new(DataType::ArrayOf(Box::new(DataType::Integer), None)), None)`.
+    ///
+    /// And so on.
     ArrayOf(Box<DataType>, Option<usize>),
     Void,
+    /// An unresolved type represents a type that hasn't been explicitly defined nor inferred so far.
+    ///
+    /// ## Note
+    /// It currently isn't supported per TPP specification, but it is means to adding type infering to the language.
     #[default]
     Unresolved,
 }
 
 pub enum UnaryOperator {
     Not,
+    /// Unary minus (`-x`).
+    ///
+    /// ## Note
+    /// Unary plus is dropped during tree-shaking.
+    Neg,
 }
 
 pub enum BinaryOperator {
@@ -42,6 +61,14 @@ pub enum Decl {
     Var {
         s_id: SymbolId,
         identifier: String,
+        /// The type as written in the source
+        ///
+        /// ## Note
+        /// Arrays are represented as [`DataType::ArrayOf`]
+        ///
+        /// ## Example
+        /// The `integer array[10]` declaration would be represented as
+        /// `DataType::ArrayOf(DataType::Integer, Some(10))`.
         d_type: DataType,
         d_type_cast: Option<DataType>,
         span: Span,
@@ -86,6 +113,17 @@ pub enum Expr {
     Literal(DataType, Span),
     Variable {
         s_id: SymbolId,
+        /// A vector of expressions that expands to indexes. Each expression resolves to the
+        /// index of one dimension of the matrix.
+        ///
+        /// The `i` dimension of this variable is located at `indexes[i]` (with `i` being 1-based.)
+        ///
+        /// ## Example
+        /// For a scalar, `indexes = vec![]`, since it has only one dimension.
+        ///
+        /// For the snippet `array[i][j+1]` (in TPP), this variable would be (something like)
+        /// `indexes = vec![Variable(i), Binary(+, i, 1)]`.
+        indexes: Vec<Expr>,
         /// The span from the source-code where the access to this variable occurs
         access_span: Span,
     },
