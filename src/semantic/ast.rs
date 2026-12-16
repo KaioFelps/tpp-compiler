@@ -1,11 +1,15 @@
-use crate::cli::Args;
-use crate::errors::TppResult;
-use crate::parser::CstNode;
-use crate::semantic::SemanticAnalyser;
 use crate::semantic::symbols::{SymTableId, SymbolId};
 use crate::span::Span;
 
-#[derive(Default)]
+mod declarations;
+mod expressions;
+mod helpers;
+mod statements;
+mod tree_shake;
+
+pub(super) use tree_shake::*;
+
+#[derive(Default, Clone, Debug)]
 pub enum DataType {
     Integer,
     Float,
@@ -30,6 +34,7 @@ pub enum DataType {
     Unresolved,
 }
 
+#[derive(Debug, Clone)]
 pub enum UnaryOperator {
     Not,
     /// Unary minus (`-x`).
@@ -39,6 +44,7 @@ pub enum UnaryOperator {
     Neg,
 }
 
+#[derive(Clone, Debug)]
 pub enum BinaryOperator {
     Mult,
     Div,
@@ -51,12 +57,15 @@ pub enum BinaryOperator {
     LessOrEq,
     GreaterOrEq,
     EqualTo,
+    NotEqualTo,
 }
 
+#[derive(Debug)]
 pub struct Program {
     declarations: Vec<Decl>,
 }
 
+#[derive(Debug)]
 pub enum Decl {
     Var {
         s_id: SymbolId,
@@ -96,6 +105,7 @@ pub enum Decl {
     },
 }
 
+#[derive(Clone, Debug)]
 pub enum Expr {
     Unary {
         operator: UnaryOperator,
@@ -138,6 +148,7 @@ pub enum Expr {
 }
 
 // "ação" in the TPP grammar
+#[derive(Debug)]
 pub enum Statement {
     Expr(Expr),
     /// A local variable declaration (one entry per declared name).
@@ -167,25 +178,14 @@ pub enum Statement {
     Return(Vec<Expr>),
 }
 
+#[derive(Debug)]
 pub struct Block {
     symbol_table: SymTableId,
     body: Vec<Statement>,
 }
 
+#[derive(Debug)]
 pub struct ElseStatement {
     condition: Option<Box<Expr>>,
     block: Block,
-}
-
-/// Tree-shakes away intermediary [`CstNode`]s and parses the remaining tree
-/// to the structured AST nodes.
-///
-/// # Errors
-/// It emits errors unless it's irrecoverable such that it is impossible to continue parsing the AST.
-pub fn tree_shake(args: &Args, analyser: &mut SemanticAnalyser, cst_root: CstNode<'_>) -> TppResult<Program> {
-    if !cst_root.is_root() {
-        todo!("key faltando");
-        return Err(analyser.generate_error("key", None));
-    }
-    todo!()
 }
