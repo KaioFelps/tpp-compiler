@@ -17,6 +17,7 @@ pub(super) enum CstNodeKind<'this> {
 pub struct CstNode<'this> {
     pub(super) kind: CstNodeKind<'this>,
     pub(super) children: Vec<CstNode<'this>>,
+    is_root: bool,
 }
 
 impl<'this> CstNode<'this> {
@@ -24,6 +25,7 @@ impl<'this> CstNode<'this> {
         Self {
             kind: CstNodeKind::Terminal(token),
             children: Vec::new(),
+            is_root: false,
         }
     }
 
@@ -31,6 +33,7 @@ impl<'this> CstNode<'this> {
         Self {
             kind: CstNodeKind::NonTerminal(non_terminal),
             children: Vec::new(),
+            is_root: false,
         }
     }
 
@@ -38,6 +41,7 @@ impl<'this> CstNode<'this> {
         Self {
             kind: CstNodeKind::NonTerminal(NonTerminal::Program),
             children: Vec::new(),
+            is_root: true,
         }
     }
 
@@ -62,5 +66,9 @@ impl<'this> CstNode<'this> {
     pub fn with_child(mut self, node: CstNode<'this>) -> Self {
         self.children.push(node);
         self
+    }
+
+    pub fn is_root(&self) -> bool {
+        self.is_root
     }
 }
