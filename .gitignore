@@ -234,3 +234,5 @@ Relatório *.pdf
 !docs/**/*.cst.*
 !docs/**/*.ast.*
 !docs/**/*._tree.txt.*
+
+*.tpp
