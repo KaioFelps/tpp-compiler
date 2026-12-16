@@ -7,6 +7,7 @@ use clap::ValueEnum;
 pub enum CompilerStepStop {
     Lexer,
     Parser,
+    Semantic,
 }
 
 #[derive(Parser)]
