@@ -56,7 +56,7 @@ impl<'t> InnerParseChain<'t> for GrammarInnerParseFailable<'t> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum NonTerminal {
     Program,
     Declaration,
