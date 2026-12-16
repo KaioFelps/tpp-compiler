@@ -24,7 +24,36 @@ impl From<Token<'_>> for Span {
     }
 }
 
+impl From<&Token<'_>> for Span {
+    fn from(value: &Token) -> Self {
+        Self {
+            col: value.col_number(),
+            line: value.line_number(),
+            length: value.value().len(),
+            value_begin_byte_pos: value.value_begin_pos(),
+        }
+    }
+}
+
 impl Span {
+    pub fn dummy() -> Self {
+        Self {
+            col: 1,
+            line: 1,
+            length: 0,
+            value_begin_byte_pos: 0,
+        }
+    }
+
+    pub fn new(col: usize, line: usize, length: usize, value_begin_byte_pos: usize) -> Self {
+        Self {
+            col,
+            length,
+            line,
+            value_begin_byte_pos,
+        }
+    }
+
     pub fn get_line(&self) -> usize {
         self.line
     }
