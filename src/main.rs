@@ -2,6 +2,7 @@ mod cli;
 mod errors;
 mod lexer;
 mod parser;
+mod semantic;
 mod token;
 
 use crate::{
