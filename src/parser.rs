@@ -6,7 +6,7 @@ use crate::{
 };
 
 mod cst;
-mod grammar;
+pub mod grammar;
 mod graphviz;
 
 pub use cst::*;
