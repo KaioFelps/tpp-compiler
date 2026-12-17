@@ -25,8 +25,8 @@ Opcionalmente, você pode rodar o binário pelo cargo utilizando `cargo run --re
 > ```
 
 > [!WARNING]
-> É necessário ter o `llvm` instalado na sua máquina e disponível no PATH do seu terminal,
-> pois este é necessário para utilizar a *crate* inkwell.
+> É necessário ter o `llvm` 23.1.* instalado na sua máquina e disponível no variável de
+> ambiente LLVM_SYS_231_PREFIX, pois este é necessário para utilizar a *crate* inkwell.
 
 Considere `tppc` o executável final (veja a seção [Compilando](#compilando)).
 
@@ -41,13 +41,15 @@ adiante:
   habilitado).
 - `--output-ast`: imprime a árvore sintática abstrata resultante do analisador sintático (se `-s semantic`
   também está habilitado).
+- `--omit-warnings`: desabilita a impressão de avisos oriundos da análise semântica.
 
 ### Exemplo
 ```sh
 alias tppc=./target/release/tppc
-tppc -s lexer ./teste.tpp # executa o compilador até a fase léxica
-tppc -s lexer -k ./teste.tpp # executa o compilador até a fase léxica e imprime as chaves dos erros
-tppc --output-cst ./teste.tpp # executa o fluxo completo do compilador normalmente
+tppc -s lexer ./teste.tpp # executa todas as fases do compilador e emite o código final em LLVM-IR
+tppc -s lexer -k ./teste.tpp # executa o compilador até a fase léxica e imprime as chaves dos erros ao invés das mensagens
+tppc -s parser --output-cst ./teste.tpp # executa o compilador até a fase léxica e imprime a CST
+tppc -s semantic --output-ast ./teste.tpp # executa o compilador até a análise semântica e imprime a AST
 ```
 
 Sendo este o arquivo `./teste.tpp`:
