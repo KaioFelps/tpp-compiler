@@ -243,3 +243,34 @@ impl Display for BinaryOperator {
         )
     }
 }
+
+impl Display for DataType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // we use this just to handle the output of format! or to_string, since they're
+        // strings and write! requires &str... if we simply do &format, for instance,
+        // it'd trigger an error since we would be dropping the value and the reference
+        // would become invalid
+        // hence we set it here, use a reference to it and this will be dropped as this
+        // function ends
+        let buffer;
+        write!(
+            f,
+            "{}",
+            match self {
+                DataType::Integer => "inteiro",
+                DataType::Float => "flutuante",
+                DataType::Void => "vazio",
+                DataType::Unresolved => "indefinido",
+                DataType::ArrayOf(inner, _) => {
+                    buffer = inner.to_string();
+                    &buffer
+                }
+                DataType::Tuple(types) => {
+                    let parts: Vec<String> = types.iter().map(|t| t.to_string()).collect();
+                    buffer = format!("({})", parts.join(", "));
+                    &buffer
+                }
+            }
+        )
+    }
+}
