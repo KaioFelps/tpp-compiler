@@ -149,6 +149,20 @@ pub enum Expr {
     ArrayInit(Vec<Expr>, Span),
 }
 
+impl Expr {
+    pub fn span(&self) -> Span {
+        match self {
+            Expr::Unary { span, .. }
+            | Expr::Binary { span, .. }
+            | Expr::Literal(_, span)
+            | Expr::FuncCall { span, .. }
+            | Expr::Tuple(_, span)
+            | Expr::ArrayInit(_, span) => span.clone(),
+            Expr::Variable { access_span, .. } => access_span.clone(),
+        }
+    }
+}
+
 // "ação" in the TPP grammar
 #[derive(Debug)]
 pub enum Statement {
@@ -163,6 +177,8 @@ pub enum Statement {
         /// can be an indexed array initialization.
         targets: Vec<Expr>,
         targets_values: Vec<Expr>,
+        /// The span of the snippet (from the source-code) of this attribution
+        span: Span,
     },
     If {
         condition: Box<Expr>,
@@ -177,7 +193,7 @@ pub enum Statement {
     // and emit an error if so
     Read(Expr),
     Write(Expr),
-    Return(Vec<Expr>),
+    Return(Vec<Expr>, Span),
 }
 
 #[derive(Debug)]

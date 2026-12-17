@@ -56,7 +56,7 @@ impl SemanticAnalyser {
             NonTerminal::Attribution => self.lower_attribution(inner),
             NonTerminal::If => Ok(vec![self.lower_if(inner)?]),
             NonTerminal::Loop => Ok(vec![self.lower_loop(inner)?]),
-            NonTerminal::Return => Ok(vec![Statement::Return(self.collect_exprs(inner)?)]),
+            NonTerminal::Return => Ok(vec![Statement::Return(self.collect_exprs(inner)?, inner.into())]),
             NonTerminal::VarDeclaration => {
                 let var_decl = self.lower_var_declaration(inner)?;
                 Ok(vec![Statement::Decl(var_decl)])
@@ -116,6 +116,7 @@ impl SemanticAnalyser {
                 Ok(vec![Statement::Attribution {
                     targets,
                     targets_values,
+                    span: rhs.into(),
                 }])
             }
             // handles chained attributions
@@ -129,6 +130,7 @@ impl SemanticAnalyser {
                 stmts.push(Statement::Attribution {
                     targets,
                     targets_values,
+                    span: node.into(),
                 });
 
                 Ok(stmts)

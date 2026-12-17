@@ -244,6 +244,7 @@ impl DotWriter<'_> {
             Statement::Attribution {
                 targets,
                 targets_values,
+                ..
             } => {
                 let node = self.inner(&["Attribution"]);
                 self.exprs(node, "alvo", targets);
@@ -292,7 +293,7 @@ impl DotWriter<'_> {
                 self.edge(node, child, "");
                 node
             }
-            Statement::Return(values) => {
+            Statement::Return(values, _) => {
                 let node = self.inner(&["Return"]);
                 self.exprs(node, "", values);
                 node
