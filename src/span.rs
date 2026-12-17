@@ -82,26 +82,25 @@ impl Span {
         self.value_begin_byte_pos
     }
 
-    pub fn get_length(&self) -> usize {
-        self.length
-    }
-
-    pub fn slice<'a>(&'a self, source_code: &'a String) -> &'a str {
-        &source_code[self.value_begin_byte_pos..self.length]
+    pub fn slice<'b>(&self, source_code: &'b str) -> &'b str {
+        let end = self.value_begin_byte_pos + self.length;
+        &source_code[self.value_begin_byte_pos..end]
     }
 
     pub fn merge(self, other_span: Span) -> Span {
-        let (former, latter) = if self.line <= other_span.line {
+        let (former, latter) = if self.value_begin_byte_pos <= other_span.value_begin_byte_pos {
             (self, other_span)
         } else {
             (other_span, self)
         };
 
+        let end = (former.value_begin_byte_pos + former.length).max(latter.value_begin_byte_pos + latter.length);
+
         Span {
             col: former.col,
             line: former.line,
             value_begin_byte_pos: former.value_begin_byte_pos,
-            length: former.length + latter.length,
+            length: end - former.value_begin_byte_pos,
         }
     }
 }
