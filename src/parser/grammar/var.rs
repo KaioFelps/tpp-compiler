@@ -24,7 +24,77 @@ impl<'this> Parser<'this> {
         let targets_list_node = self.parse_targets_list()?;
         var_decl_node.append_child(targets_list_node);
 
+        if self.peek_current().is_of_kind(TokenKind::Atribuicao) {
+            let attribution_token = self.expect_token(|| var_decl_node.get_last_token())?;
+            var_decl_node.append_child(CstNode::new_terminal(attribution_token));
+
+            if self.lookahead_is_chained_attribution() {
+                var_decl_node.append_child(self.parse_chained_attribution()?);
+            } else if self.lookahead_is_unary_expr() {
+                var_decl_node.append_child(self.parse_expr_list()?);
+            } else {
+                return Err(self.generate_error_with_token_opt(
+                    "ERR-SYN-VARS-INITIALIZATION-MISSING-VALUE",
+                    var_decl_node.get_last_token(),
+                ));
+            }
+        }
+
         Ok(Left(var_decl_node))
+    }
+
+    fn lookahead_is_chained_attribution(&self) -> bool {
+        let Some(first) = self.tokens.front() else {
+            return false;
+        };
+
+        if !first.is_of_kind(TokenKind::Ident) {
+            return false;
+        }
+
+        let mut index = 1;
+        while let Some(tok) = self.tokens.get(index)
+            && tok.is_of_kind(TokenKind::AbreColchete)
+        {
+            let mut depth = 1usize;
+            index += 1;
+            while index < self.tokens.len() && depth > 0 {
+                match self.tokens[index].kind() {
+                    TokenKind::AbreColchete => depth += 1,
+                    TokenKind::FechaColchete => depth -= 1,
+                    _ => {}
+                }
+                index += 1;
+            }
+            if depth != 0 {
+                return false;
+            }
+        }
+
+        self.tokens.get(index).is_of_kind(TokenKind::Atribuicao)
+    }
+
+    fn parse_chained_attribution(&mut self) -> GrammarFinalParseResult<'this> {
+        debug!(r#"[Parser] Chamou parse_chained_attribution."#);
+        let mut chained = CstNode::new_non_terminal(NonTerminal::ChainedAttribution);
+
+        let var_node = self.parse_var()?;
+        let target_list = CstNode::new_non_terminal(NonTerminal::TargetList).with_child(var_node);
+        chained.append_child(target_list);
+
+        let attribution_node = self.parse_attribution(&chained)?;
+        chained.append_child(attribution_node);
+
+        if self.lookahead_is_chained_attribution() {
+            chained.append_child(self.parse_chained_attribution()?);
+        } else if self.lookahead_is_unary_expr() {
+            chained.append_child(self.parse_expr_list()?);
+        } else {
+            return Err(self
+                .generate_error_with_token_opt("ERR-SYN-VARS-INITIALIZATION-MISSING-VALUE", chained.get_last_token()));
+        }
+
+        Ok(chained)
     }
 
     pub(super) fn parse_targets_list(&mut self) -> GrammarFinalParseResult<'this> {
@@ -237,29 +307,35 @@ impl<'this> Parser<'this> {
             return Ok(Right(expr_node));
         }
 
-        let mut var_attribution = CstNode::new_non_terminal(NonTerminal::Attribution);
-
         let expr_list = self.inner_parse_expr_list(expr_node)?;
-        var_attribution.append_child(expr_list);
 
-        // an attribution **must** have at least one attribution, and it can actually have more than one
-        // e.g.: `a := b := 10 * c`
-        // this ensures that the loop below will run at least once
-        let has_at_least_one_attribution = self.peek_current().is_of_kind(TokenKind::Atribuicao);
-        if !has_at_least_one_attribution {
+        if !self.peek_current().is_of_kind(TokenKind::Atribuicao) {
             const ERROR_KEY: &str = "ERR-SYN-VAR-ATTRIBUTION-MISSING-ATTRIBUTION";
             return Err(self.generate_error_with_token_opt(ERROR_KEY, self.peek_current()));
         }
 
-        while self.peek_current().is_of_kind(TokenKind::Atribuicao) {
-            let attribution_token = self.expect_token(|| var_attribution.get_last_token())?;
-            let attribution_terminal = CstNode::new_terminal(attribution_token);
-            var_attribution.append_child(attribution_terminal);
+        self.inner_parse_var_attribution_from_expr_list(expr_list).map(Left)
+    }
 
-            var_attribution.append_child(self.parse_expr_list()?);
+    fn inner_parse_var_attribution_from_expr_list(
+        &mut self,
+        expr_list: CstNode<'this>,
+    ) -> GrammarFinalParseResult<'this> {
+        let mut var_attribution = CstNode::new_non_terminal(NonTerminal::Attribution);
+        var_attribution.append_child(expr_list);
+
+        let attribution_token = self.expect_token(|| var_attribution.get_last_token())?;
+        var_attribution.append_child(CstNode::new_terminal(attribution_token));
+
+        let rhs_expr_list = self.parse_expr_list()?;
+        if self.peek_current().is_of_kind(TokenKind::Atribuicao) {
+            let nested = self.inner_parse_var_attribution_from_expr_list(rhs_expr_list)?;
+            var_attribution.append_child(nested);
+        } else {
+            var_attribution.append_child(rhs_expr_list);
         }
 
-        Ok(Left(var_attribution))
+        Ok(var_attribution)
     }
 
     pub(super) fn maybe_parse_var_decl(&mut self) -> GrammarFinalParseResultWithLookahead<'this> {

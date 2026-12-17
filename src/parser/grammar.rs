@@ -63,6 +63,7 @@ pub enum NonTerminal {
     VarDeclaration,
     VarInitialization,
     Attribution,
+    ChainedAttribution,
     Var,
     Type,
     FuncDeclaration,

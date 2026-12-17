@@ -43,9 +43,14 @@ impl<'this> SemanticAnalyser<'this> {
             .get_first_child_of_non_terminal(&NonTerminal::TargetList)
             .ok_or_else(|| self.generate_unexpected_err(node))?;
 
+        let init_expr_list = node.get_first_child_of_non_terminal(&NonTerminal::ExprList);
+        let init_chained = node.get_first_child_of_non_terminal(&NonTerminal::ChainedAttribution);
+        let has_initializer = init_expr_list.is_some() || init_chained.is_some();
+
         let base_data_type = self.lower_type(type_node)?;
 
         let mut decls = Vec::new();
+        let mut declared_targets = Vec::new();
 
         for var in list.children() {
             match var.kind() {
@@ -76,7 +81,13 @@ impl<'this> SemanticAnalyser<'this> {
                     DataType::ArrayOf(Box::new(d_type), size)
                 });
 
-            let s_id = self.declare_variable(&name, span.clone(), &d_type, false, false);
+            let s_id = self.declare_variable(&name, span.clone(), &d_type, has_initializer, false);
+
+            declared_targets.push(Expr::Variable {
+                s_id: s_id.clone(),
+                indexes: Vec::new(),
+                access_span: span.clone(),
+            });
 
             decls.push(Decl::Var {
                 s_id,
@@ -87,7 +98,79 @@ impl<'this> SemanticAnalyser<'this> {
                 dimensions: dimension_exprs,
             });
         }
+
+        if let Some(expr_list) = init_expr_list {
+            let targets_values = self.collect_exprs(expr_list)?;
+            decls.push(Decl::VarInit {
+                targets: declared_targets,
+                targets_values,
+                span: node.into(),
+            });
+        } else if let Some(chained) = init_chained {
+            let chain_decls = self.lower_chained_attribution(chained)?;
+            let targets_values = match chain_decls.last() {
+                Some(Decl::VarInit { targets: inner, .. }) => inner.clone(),
+                _ => return Err(self.generate_unexpected_err(chained)),
+            };
+
+            for expr in &targets_values {
+                if let Expr::Variable { s_id, .. } = expr {
+                    self.record_reference(s_id);
+                }
+            }
+
+            decls.extend(chain_decls);
+            decls.push(Decl::VarInit {
+                targets: declared_targets,
+                targets_values,
+                span: node.into(),
+            });
+        }
+
         Ok(decls)
+    }
+
+    fn lower_chained_attribution(&mut self, node: &CstNode<'_>) -> TppResult<Vec<Decl>> {
+        let list = node
+            .get_first_child_of_non_terminal(&NonTerminal::TargetList)
+            .ok_or_else(|| self.generate_unexpected_err(node))?;
+
+        self.in_write_target = true;
+        let targets = self.lower_target_list(list);
+        self.in_write_target = false;
+        let targets = targets?;
+
+        if let Some(expr_list) = node.get_first_child_of_non_terminal(&NonTerminal::ExprList) {
+            let targets_values = self.collect_exprs(expr_list)?;
+            return Ok(vec![Decl::VarInit {
+                targets,
+                targets_values,
+                span: node.into(),
+            }]);
+        }
+
+        if let Some(nested) = node.get_first_child_of_non_terminal(&NonTerminal::ChainedAttribution) {
+            let mut decls = self.lower_chained_attribution(nested)?;
+            let targets_values = match decls.last() {
+                Some(Decl::VarInit { targets: inner, .. }) => inner.clone(),
+                _ => return Err(self.generate_unexpected_err(nested)),
+            };
+
+            for expr in &targets_values {
+                if let Expr::Variable { s_id, .. } = expr {
+                    self.record_reference(s_id);
+                }
+            }
+
+            decls.push(Decl::VarInit {
+                targets,
+                targets_values,
+                span: node.into(),
+            });
+            return Ok(decls);
+        }
+
+        Err(self.generate_unexpected_err(node))
     }
 
     /// Tree-shakes subtrees of statements such as `a, b := e1, e2` (optionally with the targets wrapped in parentheses).

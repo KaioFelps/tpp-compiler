@@ -1,7 +1,7 @@
 use log::debug;
 
 use crate::parser::Parser;
-use crate::parser::cst::{CstNode, CstNodeKind};
+use crate::parser::cst::CstNode;
 use crate::parser::grammar::GrammarFinalParseResult;
 use crate::token::{CanBeOfKind, TokenKind};
 
