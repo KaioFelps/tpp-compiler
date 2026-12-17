@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use crate::semantic::symbols::{SymTableId, SymbolId};
 use crate::span::Span;
 
@@ -62,7 +64,7 @@ pub enum BinaryOperator {
 
 #[derive(Debug)]
 pub struct Program {
-    declarations: Vec<Decl>,
+    pub(crate) declarations: Vec<Decl>,
 }
 
 #[derive(Debug)]
@@ -180,12 +182,48 @@ pub enum Statement {
 
 #[derive(Debug)]
 pub struct Block {
-    symbol_table: SymTableId,
-    body: Vec<Statement>,
+    pub(crate) symbol_table: SymTableId,
+    pub(crate) body: Vec<Statement>,
 }
 
 #[derive(Debug)]
 pub struct ElseStatement {
-    condition: Option<Box<Expr>>,
-    block: Block,
+    pub(crate) condition: Option<Box<Expr>>,
+    pub(crate) block: Block,
+}
+
+impl Display for UnaryOperator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match &self {
+                UnaryOperator::Not => "não",
+                UnaryOperator::Neg => "-",
+            }
+        )
+    }
+}
+
+impl Display for BinaryOperator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match &self {
+                BinaryOperator::Mult => "*",
+                BinaryOperator::Div => "/",
+                BinaryOperator::Sum => "+",
+                BinaryOperator::Sub => "-",
+                BinaryOperator::And => "e",
+                BinaryOperator::Or => "ou",
+                BinaryOperator::LessThan => "<",
+                BinaryOperator::GreaterThan => ">",
+                BinaryOperator::LessOrEq => "<=",
+                BinaryOperator::GreaterOrEq => ">=",
+                BinaryOperator::EqualTo => "=",
+                BinaryOperator::NotEqualTo => "<>",
+            }
+        )
+    }
 }
