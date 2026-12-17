@@ -36,6 +36,16 @@ jobs:
           chmod +x llvm.sh
           sudo ./llvm.sh 23 all
 
+      - name: Expose LLVM 23 tools on PATH
+        run: |
+          echo "/usr/lib/llvm-23/bin" >> "$GITHUB_PATH"
+          if [ -x /usr/lib/llvm-23/bin/llvm-diff ] && [ ! -e /usr/local/bin/llvm-diff ]; then
+            sudo ln -s /usr/lib/llvm-23/bin/llvm-diff /usr/local/bin/llvm-diff
+          elif command -v llvm-diff-23 >/dev/null 2>&1 && [ ! -e /usr/local/bin/llvm-diff ]; then
+            sudo ln -s "$(command -v llvm-diff-23)" /usr/local/bin/llvm-diff
+          fi
+          which llvm-diff || ls -la /usr/lib/llvm-23/bin/llvm-diff* || true
+
       - name: Testes Léxicos
         if: hashFiles('tests/tpplex_test.py') != ''
         run: pytest tests/tpplex_test.py -v --lexer rust
