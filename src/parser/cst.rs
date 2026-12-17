@@ -85,7 +85,7 @@ impl<'this> CstNode<'this> {
         self.is_root
     }
 
-    pub fn kind(&self) -> &CstNodeKind {
+    pub fn kind(&self) -> &CstNodeKind<'_> {
         &self.kind
     }
 
