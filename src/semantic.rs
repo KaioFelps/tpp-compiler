@@ -11,6 +11,7 @@ use crate::{
 };
 
 pub mod ast;
+mod rules;
 pub mod symbols;
 
 #[derive(Debug)]
