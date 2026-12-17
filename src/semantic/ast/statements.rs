@@ -66,7 +66,11 @@ impl<'this> SemanticAnalyser<'this> {
                     .get_first_child_of_non_terminal(&NonTerminal::Var)
                     .ok_or_else(|| self.generate_unexpected_err(inner))?;
 
-                Ok(vec![Statement::Read(self.lower_var_use(var)?)])
+                self.in_write_target = true;
+                let expr = self.lower_var_use(var);
+                self.in_write_target = false;
+
+                Ok(vec![Statement::Read(expr?)])
             }
             NonTerminal::Write => {
                 let expr = inner
@@ -107,7 +111,10 @@ impl<'this> SemanticAnalyser<'this> {
 
         // whether every target is a plain variable (ERR-SEM-ATR-INVALID-TARGET) is checked by a later pass.
         // same goes for ensuring that each variable has one value attributed to it in the statement
-        let targets = self.collect_exprs(target_list)?;
+        self.in_write_target = true;
+        let targets = self.collect_exprs(target_list);
+        self.in_write_target = false;
+        let targets = targets?;
 
         match rhs.non_terminal() {
             Some(NonTerminal::ExprList) => {

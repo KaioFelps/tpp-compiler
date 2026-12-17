@@ -162,12 +162,27 @@ impl<'this> SemanticAnalyser<'this> {
         let span = node.into();
         let s_id = self.resolve_or_report(&name, &span, "ERR-SEM-VAR-NOT-DECL", "var");
 
+        let was_write_target = self.in_write_target;
+        if !was_write_target {
+            self.record_reference(&s_id);
+        }
+
+        self.in_write_target = false;
         let mut indexes = Vec::new();
         for child in node.children() {
-            if child.is_of_non_terminal(&NonTerminal::Expr) {
-                indexes.push(self.lower_expr(child)?);
+            if !child.is_of_non_terminal(&NonTerminal::Expr) {
+                continue;
+            }
+
+            match self.lower_expr(child) {
+                Ok(expr) => indexes.push(expr),
+                Err(err) => {
+                    self.in_write_target = was_write_target;
+                    return Err(err);
+                }
             }
         }
+        self.in_write_target = was_write_target;
 
         Ok(Expr::Variable {
             s_id,
@@ -181,9 +196,16 @@ impl<'this> SemanticAnalyser<'this> {
         let span = node.into();
         let s_id = self.resolve_or_report(&name, &span, "ERR-SEM-CALL-FUNC-NOT-DECL", "func");
 
+        self.record_reference(&s_id);
+
+        let was_write_target = self.in_write_target;
+        self.in_write_target = false;
+        let params = self.collect_exprs(node);
+        self.in_write_target = was_write_target;
+
         Ok(Expr::FuncCall {
             s_id,
-            params: self.collect_exprs(node)?,
+            params: params?,
             span,
         })
     }

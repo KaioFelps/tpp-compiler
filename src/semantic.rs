@@ -33,6 +33,14 @@ pub struct SemanticAnalyser<'this> {
     force_error_key: bool,
     source_code_file: &'this str,
     source_code: &'this str,
+    /// Function whose body is being processed.
+    ///
+    /// ## Note
+    /// This is used to track the processing of `referenced_symbols` from functions.
+    pub(crate) current_function: Option<SymbolId>,
+    /// Whether a target is being written (i.e., if the lefthand of an attribution or the target of some
+    /// statement is being lowered at the moment).
+    pub(crate) in_write_target: bool,
 }
 
 impl<'this> SemanticAnalyser<'this> {
@@ -44,6 +52,8 @@ impl<'this> SemanticAnalyser<'this> {
             force_error_key,
             source_code_file,
             source_code,
+            current_function: None,
+            in_write_target: false,
         }
     }
 
@@ -182,6 +192,20 @@ impl<'this> SemanticAnalyser<'this> {
             scope = table.parent();
         }
         None
+    }
+
+    /// Registers that the current function referred to `sym_id`.
+    pub(crate) fn record_reference(&mut self, sym_id: &SymbolId) {
+        let Some(func_id) = self.current_function.clone() else {
+            return;
+        };
+
+        // functions are always stored in the global scope
+        if let Some(SymbolEntry::Function { referenced_symbols, .. }) = self.master_vec[0].get_mut(func_id)
+            && !referenced_symbols.contains(sym_id)
+        {
+            referenced_symbols.push(sym_id.clone());
+        }
     }
 }
 

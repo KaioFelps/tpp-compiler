@@ -143,9 +143,11 @@ impl<'this> SemanticAnalyser<'this> {
 
         // we must declare this function in `scope`
         self.enter_existing_scope(function_scope);
+        self.current_function = Some(s_id.clone());
         // we must exit the function scope before handling the error because otherwise
         // the analyser would be stuck in the wrong scope after recovering from this error
         let result = self.lower_func_body(header);
+        self.current_function = None;
         self.exit_current_scope();
         let (parameters, body) = result?;
 

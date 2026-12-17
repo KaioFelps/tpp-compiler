@@ -144,4 +144,8 @@ impl SymbolTable {
     pub fn get(&self, id: SymbolId) -> Option<&SymbolEntry> {
         self.table.get(&id)
     }
+
+    pub fn get_mut(&mut self, id: SymbolId) -> Option<&mut SymbolEntry> {
+        self.table.get_mut(&id)
+    }
 }
