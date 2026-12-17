@@ -1,5 +1,6 @@
 mod cli;
 mod errors;
+mod graphviz;
 mod lexer;
 mod parser;
 mod semantic;
@@ -9,8 +10,10 @@ mod token;
 use crate::{
     cli::{Args, CompilerStepStop},
     errors::TppCompilerError,
+    graphviz::{export_ast_graphviz, export_cst_graphviz},
     lexer::{Lexer, ManualDFALexer},
-    parser::{Parser, ParserOutput, export_cst_graphviz},
+    parser::{CstNode, Parser, ParserOutput},
+    semantic::{AstOutput, SemanticAnalyser},
     token::Token,
 };
 use anyhow::anyhow;
@@ -126,6 +129,17 @@ fn parse_source_code<'a>(args: &Args, file: &'a str, tokens: Vec<Token<'a>>) -> 
     Ok(result)
 }
 
+fn semantically_analyse_source_code(args: &Args, file: &str, cst_root: CstNode<'_>) -> anyhow::Result<AstOutput> {
+    info!("[semantically_analyse_source_code::{file}] Instanciado o analisador semântico para iniciar a análise");
+    let analyser = SemanticAnalyser::new(args.use_errors_key, file.to_string());
+
+    debug!("[semantically_analyse_source_code::{file}] Iniciando a análise semântica do arquivo");
+    let result = analyser.into_ast(cst_root);
+    debug!("[semantically_analyse_source_code::{file}] Finalizado a análise semântica e geração de AST do arquivo");
+
+    Ok(result)
+}
+
 fn run() -> anyhow::Result<()> {
     init_logging()?;
     let args = Args::parse();
@@ -138,65 +152,89 @@ fn run() -> anyhow::Result<()> {
     for (file, source_code) in &source_codes {
         if args.stop_at_step.is_some_and(|step| step == CompilerStepStop::Lexer) {
             lex_and_print_source_code(&args, file, source_code);
-        } else {
-            let tokens = lex_source_code(&args, file, source_code)?;
-            let output = parse_source_code(&args, file, tokens)?;
-            let shall_stop_at_parser = args
-                .stop_at_step
-                .is_some_and(|stop_at| matches!(stop_at, CompilerStepStop::Parser));
+            continue;
+        }
 
-            match output {
-                ParserOutput::Failure(errors_bag) => return Err(anyhow!(errors_bag)),
-                ParserOutput::PartialFailure(_, mut errors_bag) => {
-                    if !errors_bag.is_empty() {
-                        let syntax_tree_gen_warning = TppCompilerError::new_parser(
-                            "WAR-SYN-NOT-GEN-SYNTAX-TREE",
-                            args.use_errors_key,
-                            file.to_string(),
-                            None,
-                            None,
-                        );
-                        errors_bag.append_error(syntax_tree_gen_warning);
-                    }
+        let tokens = lex_source_code(&args, file, source_code)?;
+        let output = parse_source_code(&args, file, tokens)?;
+        let shall_stop_at_parser = args
+            .stop_at_step
+            .is_some_and(|stop_at| matches!(stop_at, CompilerStepStop::Parser));
 
-                    return Err(anyhow!(errors_bag));
-                }
-                ParserOutput::Success(cst) if shall_stop_at_parser => {
-                    if args.output_cst {
-                        export_cst_graphviz(&args, file, &cst)?;
-
-                        let gen_tree_warn = TppCompilerError::new_parser(
-                            "WAR-SYN-GEN-SYNTAX-TREE",
-                            args.use_errors_key,
-                            file.to_string(),
-                            None,
-                            None,
-                        );
-
-                        let output_file_warn: TppCompilerError = TppCompilerError::new_parser(
-                            "WAR-SYN-OUTPUT-FILE",
-                            args.use_errors_key,
-                            format!("{file}.cst.png"),
-                            None,
-                            None,
-                        );
-
-                        println!("{gen_tree_warn}");
-                        println!("{output_file_warn}");
-                    }
-
-                    let success_warn = TppCompilerError::new_parser(
-                        "WAR-SYN-ANA-SUCCESS",
+        let cst;
+        match output {
+            ParserOutput::Failure(errors_bag) => return Err(anyhow!(errors_bag)),
+            ParserOutput::PartialFailure(_, mut errors_bag) => {
+                if !errors_bag.is_empty() {
+                    let syntax_tree_gen_warning = TppCompilerError::new_parser(
+                        "WAR-SYN-NOT-GEN-SYNTAX-TREE",
                         args.use_errors_key,
                         file.to_string(),
                         None,
                         None,
                     );
-                    println!("{success_warn}");
+                    errors_bag.append_error(syntax_tree_gen_warning);
                 }
-                ParserOutput::Success(_cst) => (),
-            };
+
+                return Err(anyhow!(errors_bag));
+            }
+            ParserOutput::Success(cst_root) if shall_stop_at_parser => {
+                cst = cst_root;
+                if args.output_cst {
+                    export_cst_graphviz(&args, file, &cst)?;
+
+                    let gen_tree_warn = TppCompilerError::new_parser(
+                        "WAR-SYN-GEN-SYNTAX-TREE",
+                        args.use_errors_key,
+                        file.to_string(),
+                        None,
+                        None,
+                    );
+
+                    let output_file_warn: TppCompilerError = TppCompilerError::new_parser(
+                        "WAR-SYN-OUTPUT-FILE",
+                        args.use_errors_key,
+                        format!("{file}.cst.png"),
+                        None,
+                        None,
+                    );
+
+                    println!("{gen_tree_warn}");
+                    println!("{output_file_warn}");
+                }
+
+                let success_warn = TppCompilerError::new_parser(
+                    "WAR-SYN-ANA-SUCCESS",
+                    args.use_errors_key,
+                    file.to_string(),
+                    None,
+                    None,
+                );
+                println!("{success_warn}");
+            }
+            ParserOutput::Success(cst_root) => cst = cst_root,
+        };
+
+        if shall_stop_at_parser {
+            continue;
         }
+
+        let shall_stop_at_semantic = args
+            .stop_at_step
+            .is_some_and(|stop_at| matches!(stop_at, CompilerStepStop::Semantic));
+
+        let ast = semantically_analyse_source_code(&args, file, cst)?;
+
+        match ast {
+            AstOutput::Success(ast, master_vec) if shall_stop_at_semantic && args.output_ast => {
+                export_ast_graphviz(&args, file, &ast, &master_vec, source_code)?;
+                println!("Exportou ast")
+            }
+            AstOutput::Failure(errors_bag) | AstOutput::PartialFailure(_, _, errors_bag) => {
+                return Err(anyhow!(errors_bag));
+            }
+            _ => (),
+        };
     }
 
     Ok(())

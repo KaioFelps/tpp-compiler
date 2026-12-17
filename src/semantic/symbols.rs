@@ -45,6 +45,7 @@ impl SymbolId {
 }
 
 /// An entry of a symbol table.
+#[derive(Debug)]
 pub enum SymbolEntry {
     Variable {
         id: SymbolId,
@@ -96,7 +97,7 @@ impl SymbolEntry {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct SymbolTable {
     /// The enclosing scope (it's `None` when this is the global one).
     parent_symbol_table: Option<SymTableId>,
