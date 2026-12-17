@@ -24,6 +24,10 @@ Opcionalmente, você pode rodar o binário pelo cargo utilizando `cargo run --re
 > sudo apt update && sudo apt install graphviz # linux
 > ```
 
+> [!WARNING]
+> É necessário ter o `llvm` instalado na sua máquina e disponível no PATH do seu terminal,
+> pois este é necessário para utilizar a *crate* inkwell.
+
 Considere `tppc` o executável final (veja a seção [Compilando](#compilando)).
 
 Utilize a _flag_ `--help` para ter detalhes de todas as opções do compilador. As principais estão listadas
