@@ -15,7 +15,7 @@ pub enum ErrorMessagesSection {
     Lexer,
     Parser,
     Semantic,
-    // CodeGenError,
+    CodeGen,
 }
 
 impl<T: AsRef<str>> From<T> for ErrorMessagesSection {
@@ -26,7 +26,7 @@ impl<T: AsRef<str>> From<T> for ErrorMessagesSection {
             "LexerErrors" | "lexererrors" => Self::Lexer,
             "ParserErrors" | "parsererrors" => Self::Parser,
             "SemanticErrors" | "semanticerrors" => Self::Semantic,
-            // "codegenerror" => Self::CodeGenError,
+            "CodeGenErrors" | "codegenerrors" => Self::CodeGen,
             _ => panic!("Um erro não registrado tentou ser convertido em uma variante de `ErrorSection`: {value}"),
         }
     }
@@ -39,7 +39,7 @@ impl Display for ErrorMessagesSection {
             ErrorMessagesSection::Lexer => "LexerError".to_string(),
             ErrorMessagesSection::Parser => "ParserError".to_string(),
             ErrorMessagesSection::Semantic => "SemanticError".to_string(),
-            // ErrorSection::CodeGenError => "CodeGenError".to_string(),
+            ErrorMessagesSection::CodeGen => "CodeGenError".to_string(),
         };
 
         write!(f, "{string}")
@@ -47,12 +47,12 @@ impl Display for ErrorMessagesSection {
 }
 
 /// The _ini_ config for each error kind
-const ERROR_MESSAGES_DESCRIPTORS: [&str; 4] = [
+const ERROR_MESSAGES_DESCRIPTORS: [&str; 5] = [
     include_str!("errors/GlobalErrorMessages.properties"),
     include_str!("errors/LexerErrorMessages.properties"),
     include_str!("errors/ParserErrorMessages.properties"),
     include_str!("errors/SemaErrorMessages.properties"),
-    // include_str!("tppcodegen/CodeGenErrorMessages.propertie"),
+    include_str!("errors/CodeGenErrorMessages.properties"),
 ];
 
 /// The sections of errors and their key-value pairs in-memory.
