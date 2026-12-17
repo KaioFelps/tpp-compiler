@@ -11,15 +11,25 @@ jobs:
   build:
     name: Autograding
     runs-on: ubuntu-24.04
+    env:
+      LLVM_SYS_230_PREFIX: /usr/lib/llvm-23
     steps:
       - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v3
         with:
           enable-cache: true
-      
-      - name: Install Graphviz
-        run: sudo apt-get update && sudo apt-get install -y graphviz
+
+      - name: Install LLVM 23 and Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz wget ca-certificates gnupg lsb-release
+          wget -qO llvm.sh https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 23 all
 
       - uses: education/autograding@v1
