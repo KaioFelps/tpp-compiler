@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,7 +26,7 @@ def pytest_addoption(parser):
     parser.addoption(
         "--sema",
         action="store",
-        default="sema",
+        default="rust",
         choices=["all", "rust"],
         help="Especifica qual analisador semântico testar: sema, rust ou all (padrão: sema)",
     )
@@ -63,6 +64,13 @@ def build_rust_binary(request):
         request.config.getoption("parser"),
         request.config.getoption("sema"),
     )
+
+    env = os.environ.copy()
+    # Preserva RUSTFLAGS existentes (se houver) e adiciona -A unused
+    existing_flags = env.get("RUSTFLAGS", "")
+    env["RUSTFLAGS"] = f"{existing_flags} -A unused".strip()
+
     if any(opt in ("all", "rust") for opt in opts):
         print("\n[+] Compilando o binário Rust (release)...")
-        subprocess.run(["cargo", "build", "--release", "-q"], check=True)
+
+        subprocess.run(["cargo", "build", "--release", "-q"], env=env, check=True)

@@ -42,7 +42,6 @@ def test_execute(sema_type, key_option, input_file):
         if sys.platform == "win32":
             bin_path += ".exe"
 
-        # Ajuste "-s", "sema" caso o estágio na sua CLI tenha outro nome (ex: "semantic")
         cmd = [bin_path, "-i", "-k", "-s", "semantic"]
         if path_file:
             cmd.append(path_file)
