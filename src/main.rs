@@ -1,4 +1,5 @@
 mod cli;
+mod codegen;
 mod errors;
 mod graphviz;
 mod lexer;
@@ -9,19 +10,22 @@ mod token;
 
 use crate::{
     cli::{Args, CompilerStepStop},
-    errors::TppCompilerError,
+    codegen::{CodeGenOutput, Generator},
+    errors::{TppCompilerError, TppResult},
     graphviz::{export_ast_graphviz, export_cst_graphviz},
     lexer::{Lexer, ManualDFALexer},
     parser::{CstNode, Parser, ParserOutput},
-    semantic::{AnalysisOutput, SemanticAnalyser},
+    semantic::{AnalysisOutput, SemanticAnalyser, ast::Program, symbols::SymbolTable},
     token::Token,
 };
 use anyhow::anyhow;
 use clap::Parser as _;
-use log::{debug, error, info};
+use inkwell::context::Context;
+use log::{debug, error, info, warn};
 use std::{
     collections::HashMap,
-    fs::{OpenOptions, exists, read_to_string},
+    fs::{self, OpenOptions, exists, read_to_string},
+    path::Path,
     process::exit,
 };
 use tracing_subscriber::EnvFilter;
@@ -145,6 +149,52 @@ fn semantically_analyse_source_code(
     Ok(result)
 }
 
+/// Generates the LLVM-IR code frmo the AST and master vector, validates it and stores it.
+pub fn generate_llvm_ir(
+    program: &Program,
+    symbol_tables: &[SymbolTable],
+    source: &str,
+    source_filename: &str,
+    force_error_key: bool,
+) -> TppResult<CodeGenOutput> {
+    let context = Context::create();
+    let module_name = Path::new(source_filename)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("tpp_module");
+
+    let mut generator = Generator::new(
+        &context,
+        module_name,
+        symbol_tables,
+        source,
+        source_filename,
+        force_error_key,
+    );
+    generator.generate_program(program)?;
+
+    if let Err(err) = generator.module.verify() {
+        return Err(generator.unexpected_error(
+            None,
+            format_args!("falha na verificação do módulo LLVM: {}", err.to_string()),
+        ));
+    }
+
+    let llvm_ir = generator.module.print_to_string().to_string();
+    let output_path = format!("{source_filename}.ll");
+
+    if let Err(err) = fs::write(&output_path, &llvm_ir) {
+        return Err(generator.unexpected_error(
+            None,
+            format_args!("não foi possível gravar o arquivo `{output_path}`: {err}"),
+        ));
+    }
+
+    debug!("[codegen::{source_filename}] LLVM-IR gerado e validado em {output_path}");
+
+    Ok(CodeGenOutput { llvm_ir, output_path })
+}
+
 fn run() -> anyhow::Result<()> {
     init_logging()?;
     let args = Args::parse();
@@ -170,7 +220,7 @@ fn run() -> anyhow::Result<()> {
         match output {
             ParserOutput::Failure(errors_bag) => return Err(anyhow!(errors_bag)),
             ParserOutput::PartialFailure(_, mut errors_bag) => {
-                if !errors_bag.is_empty() {
+                if !errors_bag.is_empty() && args.output_cst {
                     let syntax_tree_gen_warning = TppCompilerError::new_parser(
                         "WAR-SYN-NOT-GEN-SYNTAX-TREE",
                         args.use_errors_key,
@@ -241,7 +291,12 @@ fn run() -> anyhow::Result<()> {
             AnalysisOutput::SuccessWithWarnings(program, symbol_tables, warnings_bag) => {
                 ast = program;
                 master_vec = symbol_tables;
-                println!("{warnings_bag}");
+
+                if !args.omit_warnings {
+                    println!("{warnings_bag}");
+                } else {
+                    warn!("[run::{file}] Warnings omitidos pela flag --omit-warnings:\n{warnings_bag}");
+                }
             }
             AnalysisOutput::PartialFailure(_, _, mut errors_bag) | AnalysisOutput::Failure(mut errors_bag) => {
                 if args.output_ast && shall_stop_at_semantic {
@@ -280,6 +335,25 @@ fn run() -> anyhow::Result<()> {
                 );
                 println!("{gen_tree_warn}");
             }
+        }
+
+        if !shall_stop_at_semantic {
+            info!("[run::{file}] Iniciando geração de LLVM-IR");
+            let generated = generate_llvm_ir(&ast, &master_vec, source_code, file, args.use_errors_key)?;
+            info!("[run::{file}] LLVM-IR gravado em {}", generated.output_path);
+
+            let output_file_warn = TppCompilerError::new_codegen(
+                "WAR-CODEGEN-OUTPUT-FILE",
+                args.use_errors_key,
+                generated.output_path,
+                None,
+            );
+
+            let success_warn =
+                TppCompilerError::new_codegen("WAR-CODEGEN-SUCCESS", args.use_errors_key, file.to_string(), None);
+
+            println!("{output_file_warn}");
+            println!("{success_warn}");
         }
     }
 

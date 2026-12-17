@@ -1,6 +1,6 @@
 inteiro verifica(int: valor)
     se valor > 0 então
-        retorna(1)
+        retorna(0)
     senão
         retorna(0)
     fim

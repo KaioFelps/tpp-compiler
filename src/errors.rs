@@ -15,7 +15,7 @@ pub enum ErrorMessagesSection {
     Lexer,
     Parser,
     Semantic,
-    // CodeGenError,
+    CodeGen,
 }
 
 impl<T: AsRef<str>> From<T> for ErrorMessagesSection {
@@ -26,7 +26,7 @@ impl<T: AsRef<str>> From<T> for ErrorMessagesSection {
             "LexerErrors" | "lexererrors" => Self::Lexer,
             "ParserErrors" | "parsererrors" => Self::Parser,
             "SemanticErrors" | "semanticerrors" => Self::Semantic,
-            // "codegenerror" => Self::CodeGenError,
+            "CodeGenErrors" | "codegenerrors" => Self::CodeGen,
             _ => panic!("Um erro não registrado tentou ser convertido em uma variante de `ErrorSection`: {value}"),
         }
     }
@@ -39,7 +39,7 @@ impl Display for ErrorMessagesSection {
             ErrorMessagesSection::Lexer => "LexerError".to_string(),
             ErrorMessagesSection::Parser => "ParserError".to_string(),
             ErrorMessagesSection::Semantic => "SemanticError".to_string(),
-            // ErrorSection::CodeGenError => "CodeGenError".to_string(),
+            ErrorMessagesSection::CodeGen => "CodeGenError".to_string(),
         };
 
         write!(f, "{string}")
@@ -47,12 +47,12 @@ impl Display for ErrorMessagesSection {
 }
 
 /// The _ini_ config for each error kind
-const ERROR_MESSAGES_DESCRIPTORS: [&str; 4] = [
+const ERROR_MESSAGES_DESCRIPTORS: [&str; 5] = [
     include_str!("errors/GlobalErrorMessages.properties"),
     include_str!("errors/LexerErrorMessages.properties"),
     include_str!("errors/ParserErrorMessages.properties"),
     include_str!("errors/SemaErrorMessages.properties"),
-    // include_str!("tppcodegen/CodeGenErrorMessages.propertie"),
+    include_str!("errors/CodeGenErrorMessages.properties"),
 ];
 
 /// The sections of errors and their key-value pairs in-memory.
@@ -149,6 +149,10 @@ pub enum ErrorKind {
         /// messages.
         args: Vec<(&'static str, String)>,
     },
+    CodeGen {
+        file: String,
+        current_span: Option<Span>,
+    },
 }
 
 // moved stuff into this inner struct and then to the heap because rust compiler
@@ -229,6 +233,14 @@ impl TppCompilerError {
         }))
     }
 
+    pub fn new_codegen<T: ToString>(key: T, force_key: bool, file: String, current_span: Option<Span>) -> Self {
+        Self(Box::new(TppCompilerErrorInner {
+            key: key.to_string(),
+            force_key,
+            kind: ErrorKind::CodeGen { file, current_span },
+        }))
+    }
+
     pub fn with_file(mut self, file: String) -> Self {
         self.set_file(file);
         self
@@ -237,8 +249,9 @@ impl TppCompilerError {
     pub fn set_file(&mut self, new_file: String) {
         match &mut self.0.kind {
             ErrorKind::Global { file, .. } | ErrorKind::Lexer { file, .. } => *file = Some(new_file),
-            ErrorKind::Parser { file, .. } => *file = new_file,
-            ErrorKind::Semantic { file, .. } => *file = new_file,
+            ErrorKind::Parser { file, .. } | ErrorKind::Semantic { file, .. } | ErrorKind::CodeGen { file, .. } => {
+                *file = new_file
+            }
         };
     }
 
@@ -264,9 +277,12 @@ impl TppCompilerError {
     }
 
     pub fn with_current_span(mut self, new_current_span: Span) -> Self {
-        if let ErrorKind::Semantic { current_span, .. } = &mut self.0.kind {
-            *current_span = Some(new_current_span)
-        };
+        match &mut self.0.kind {
+            ErrorKind::Semantic { current_span, .. } | ErrorKind::CodeGen { current_span, .. } => {
+                *current_span = Some(new_current_span);
+            }
+            _ => (),
+        }
 
         self
     }
@@ -293,11 +309,10 @@ impl TppCompilerError {
     }
 
     pub fn current_span(&self) -> Option<&Span> {
-        if let ErrorKind::Semantic { current_span, .. } = &self.0.kind {
-            return current_span.as_ref();
+        match &self.0.kind {
+            ErrorKind::Semantic { current_span, .. } | ErrorKind::CodeGen { current_span, .. } => current_span.as_ref(),
+            _ => None,
         }
-
-        None
     }
 
     pub fn key(&self) -> &str {
@@ -327,6 +342,7 @@ impl Display for TppCompilerError {
             ErrorKind::Lexer { .. } => ErrorMessagesSection::Lexer,
             ErrorKind::Parser { .. } => ErrorMessagesSection::Parser,
             ErrorKind::Semantic { .. } => ErrorMessagesSection::Semantic,
+            ErrorKind::CodeGen { .. } => ErrorMessagesSection::CodeGen,
         };
 
         let mut content = if let Some(message) = ERROR_MESSAGES
@@ -400,6 +416,15 @@ impl Display for TppCompilerError {
                     .replace("{line}", &line.to_string())
                     .replace("{column}", &column.to_string())
                     .replace("{lexeme}", lexeme);
+            }
+            ErrorKind::CodeGen { file, current_span } => {
+                content = content.replace("{file}", file.deref());
+
+                if let Some(span) = current_span {
+                    content = content
+                        .replace("{span:line}", &span.get_line().to_string())
+                        .replace("{span:col}", &span.get_col().to_string());
+                }
             }
         };
 

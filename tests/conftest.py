@@ -1,11 +1,15 @@
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
+
 import pytest
 
+PROJECT_ROOT = Path(__file__).parent.parent
+
 # Adiciona a raiz do projeto ao sys.path
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(PROJECT_ROOT))
 
 
 def pytest_addoption(parser):
@@ -28,7 +32,14 @@ def pytest_addoption(parser):
         action="store",
         default="rust",
         choices=["all", "rust"],
-        help="Especifica qual analisador semântico testar: sema, rust ou all (padrão: sema)",
+        help="Especifica qual analisador semântico testar: rust ou all (padrão: rust)",
+    )
+    parser.addoption(
+        "--codegen",
+        action="store",
+        default="rust",
+        choices=["all", "llvm", "rust"],
+        help="Especifica qual gerador de código testar: llvm, rust ou all (padrão: rust)",
     )
 
 
@@ -56,6 +67,27 @@ def pytest_collection_modifyitems(config, items):
         items[:] = selected
 
 
+def _resolve_rust_binary_name() -> str:
+    cargo_toml = PROJECT_ROOT / "Cargo.toml"
+    if cargo_toml.exists():
+        with cargo_toml.open("rb") as f:
+            data = tomllib.load(f)
+        bins = data.get("bin")
+        if bins and isinstance(bins, list) and "name" in bins[0]:
+            return bins[0]["name"]
+        package_name = data.get("package", {}).get("name")
+        if package_name:
+            return package_name
+    return "tppc"
+
+
+@pytest.fixture(scope="session")
+def rust_binary() -> Path:
+    bin_name = _resolve_rust_binary_name()
+    suffix = ".exe" if os.name == "nt" else ""
+    return PROJECT_ROOT / "target" / "release" / f"{bin_name}{suffix}"
+
+
 @pytest.fixture(scope="session", autouse=True)
 def build_rust_binary(request):
     """Compila o projeto Rust em release uma única vez antes da sessão de testes."""
@@ -63,6 +95,7 @@ def build_rust_binary(request):
         request.config.getoption("lexer"),
         request.config.getoption("parser"),
         request.config.getoption("sema"),
+        request.config.getoption("codegen"),
     )
 
     env = os.environ.copy()

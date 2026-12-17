@@ -5,8 +5,13 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      LLVM_SYS_230_PREFIX: /usr/lib/llvm-23
     steps:
       - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v3
@@ -23,8 +28,23 @@ jobs:
           uv export --all-groups > requirements.txt
           uv pip install --system -r requirements.txt
 
-      - name: Install Graphviz
-        run: sudo apt-get update && sudo apt-get install -y graphviz
+      - name: Install LLVM 23 and Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz wget ca-certificates gnupg lsb-release
+          wget -qO llvm.sh https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 23 all
+
+      - name: Expose LLVM 23 tools on PATH
+        run: |
+          echo "/usr/lib/llvm-23/bin" >> "$GITHUB_PATH"
+          if [ -x /usr/lib/llvm-23/bin/llvm-diff ] && [ ! -e /usr/local/bin/llvm-diff ]; then
+            sudo ln -s /usr/lib/llvm-23/bin/llvm-diff /usr/local/bin/llvm-diff
+          elif command -v llvm-diff-23 >/dev/null 2>&1 && [ ! -e /usr/local/bin/llvm-diff ]; then
+            sudo ln -s "$(command -v llvm-diff-23)" /usr/local/bin/llvm-diff
+          fi
+          which llvm-diff || ls -la /usr/lib/llvm-23/bin/llvm-diff* || true
 
       - name: Testes Léxicos
         if: hashFiles('tests/tpplex_test.py') != ''
