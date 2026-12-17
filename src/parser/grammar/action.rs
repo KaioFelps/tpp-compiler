@@ -70,8 +70,8 @@ impl<'this> Parser<'this> {
             Err(err) => {
                 self.emit_error(self.generate_error_with_ctx_token(
                     "ERR-SYN-IF-MISSING-CONDITION",
-                    err.get_token(),
-                    err.get_extra_token(),
+                    err.token(),
+                    err.extra_token(),
                 ));
             }
         };
@@ -103,7 +103,7 @@ impl<'this> Parser<'this> {
             }
         } else {
             let then = self.expect_token(|| if_node.get_last_token()).map_err(|err| {
-                self.generate_error_with_ctx_token("ERR-SYN-IF-MISSING-THEN", err.get_token(), err.get_extra_token())
+                self.generate_error_with_ctx_token("ERR-SYN-IF-MISSING-THEN", err.token(), err.extra_token())
             })?;
             if_node.append_child(CstNode::new_terminal(then));
         }

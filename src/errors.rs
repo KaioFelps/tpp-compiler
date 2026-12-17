@@ -242,7 +242,7 @@ impl TppCompilerError {
         };
     }
 
-    pub fn get_token(&self) -> Option<&OwnedToken> {
+    pub fn token(&self) -> Option<&OwnedToken> {
         if let ErrorKind::Parser { current_token, .. } = &self.0.kind {
             return current_token.as_ref();
         }
@@ -250,7 +250,7 @@ impl TppCompilerError {
         None
     }
 
-    pub fn get_extra_token(&self) -> Option<&OwnedToken> {
+    pub fn extra_token(&self) -> Option<&OwnedToken> {
         if let ErrorKind::Parser { extra_token, .. } = &self.0.kind {
             return extra_token.as_ref();
         }
@@ -264,18 +264,16 @@ impl TppCompilerError {
     }
 
     pub fn with_current_span(mut self, new_current_span: Span) -> Self {
-        match &mut self.0.kind {
-            ErrorKind::Semantic { current_span, .. } => *current_span = Some(new_current_span),
-            _ => (),
+        if let ErrorKind::Semantic { current_span, .. } = &mut self.0.kind {
+            *current_span = Some(new_current_span)
         };
 
         self
     }
 
     pub fn with_extra_span(mut self, new_extra_span: Span) -> Self {
-        match &mut self.0.kind {
-            ErrorKind::Semantic { extra_span, .. } => *extra_span = Some(new_extra_span),
-            _ => (),
+        if let ErrorKind::Semantic { extra_span, .. } = &mut self.0.kind {
+            *extra_span = Some(new_extra_span)
         };
 
         self
@@ -294,12 +292,16 @@ impl TppCompilerError {
         };
     }
 
-    pub fn get_current_span(&self) -> Option<&Span> {
+    pub fn current_span(&self) -> Option<&Span> {
         if let ErrorKind::Semantic { current_span, .. } = &self.0.kind {
             return current_span.as_ref();
         }
 
         None
+    }
+
+    pub fn key(&self) -> &str {
+        &self.0.key
     }
 
     pub fn is_warning(&self) -> bool {
@@ -452,10 +454,18 @@ impl TppCompilerErrorsBag {
     }
 
     pub fn sort_by_span(&mut self) {
-        self.0.sort_by_key(|err| {
-            err.get_current_span()
-                .map(|s| (s.get_line(), s.get_col()))
-                .unwrap_or((0, 0))
+        self.0.sort_by(|a, b| {
+            let pos_a = a
+                .current_span()
+                .map(|span| (span.get_line(), span.get_col()))
+                .unwrap_or((0, 0));
+
+            let pos_b = b
+                .current_span()
+                .map(|span| (span.get_line(), span.get_col()))
+                .unwrap_or((0, 0));
+
+            pos_a.cmp(&pos_b).then_with(|| a.key().cmp(b.key()))
         });
     }
 
