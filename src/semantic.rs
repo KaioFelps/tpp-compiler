@@ -21,7 +21,7 @@ pub enum AstOutput {
     Failure(TppCompilerErrorsBag),
 }
 
-pub struct SemanticAnalyser {
+pub struct SemanticAnalyser<'this> {
     master_vec: Vec<SymbolTable>,
     /// The chain of scopes currently being visited; the last one is the innermost one.
     /// The first element is always the global scope (`master_vec[0]`).
@@ -31,17 +31,19 @@ pub struct SemanticAnalyser {
     errors_bag: TppCompilerErrorsBag,
     /// Whether the errors should have `force_key` option enabled.
     force_error_key: bool,
-    source_code_file: String,
+    source_code_file: &'this str,
+    source_code: &'this str,
 }
 
-impl SemanticAnalyser {
-    pub fn new(force_error_key: bool, source_code_file: String) -> Self {
+impl<'this> SemanticAnalyser<'this> {
+    pub fn new(force_error_key: bool, source_code: &'this str, source_code_file: &'this str) -> Self {
         Self {
             master_vec: vec![SymbolTable::new()],
             scope_stack: vec![SymTableId(0)],
             errors_bag: TppCompilerErrorsBag::new(),
             force_error_key,
             source_code_file,
+            source_code,
         }
     }
 
@@ -57,6 +59,14 @@ impl SemanticAnalyser {
                 AstOutput::Failure(self.errors_bag)
             }
         }
+    }
+
+    pub(crate) fn get_source_code_snippet(&self, span: &Span) -> &'this str {
+        span.slice(self.source_code)
+    }
+
+    pub(crate) fn get_symbols_table(&mut self, id: SymTableId) -> Option<&SymbolTable> {
+        self.master_vec.get(id.into_index())
     }
 
     pub(crate) fn get_symbols_table_mut(&mut self, id: SymTableId) -> Option<&mut SymbolTable> {

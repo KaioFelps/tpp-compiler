@@ -129,9 +129,14 @@ fn parse_source_code<'a>(args: &Args, file: &'a str, tokens: Vec<Token<'a>>) -> 
     Ok(result)
 }
 
-fn semantically_analyse_source_code(args: &Args, file: &str, cst_root: CstNode<'_>) -> anyhow::Result<AstOutput> {
+fn semantically_analyse_source_code(
+    args: &Args,
+    code: &str,
+    file: &str,
+    cst_root: CstNode<'_>,
+) -> anyhow::Result<AstOutput> {
     info!("[semantically_analyse_source_code::{file}] Instanciado o analisador semântico para iniciar a análise");
-    let analyser = SemanticAnalyser::new(args.use_errors_key, file.to_string());
+    let analyser = SemanticAnalyser::new(args.use_errors_key, code, file);
 
     debug!("[semantically_analyse_source_code::{file}] Iniciando a análise semântica do arquivo");
     let result = analyser.into_ast(cst_root);
@@ -223,7 +228,7 @@ fn run() -> anyhow::Result<()> {
             .stop_at_step
             .is_some_and(|stop_at| matches!(stop_at, CompilerStepStop::Semantic));
 
-        let ast = semantically_analyse_source_code(&args, file, cst)?;
+        let ast = semantically_analyse_source_code(&args, source_code, file, cst)?;
 
         match ast {
             AstOutput::Success(ast, master_vec) if shall_stop_at_semantic && args.output_ast => {
