@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -20,8 +21,16 @@ def pytest_addoption(parser):
         action="store",
         default="yacc",
         choices=["all", "yacc", "topdown", "rust"],
-        help="Especifica qual parser testar: yacc, topdown ou all (padrão: yacc)",
+        help="Especifica qual parser testar: yacc, topdown, rust ou all (padrão: yacc)",
     )
+    parser.addoption(
+        "--sema",
+        action="store",
+        default="rust",
+        choices=["all", "rust"],
+        help="Especifica qual analisador semântico testar: sema, rust ou all (padrão: sema)",
+    )
+
 
 def pytest_collection_modifyitems(config, items):
     lexer = config.getoption("--lexer")
@@ -46,12 +55,22 @@ def pytest_collection_modifyitems(config, items):
         config.hook.pytest_deselected(items=deselected)
         items[:] = selected
 
-        import subprocess
 
 @pytest.fixture(scope="session", autouse=True)
 def build_rust_binary(request):
     """Compila o projeto Rust em release uma única vez antes da sessão de testes."""
-    lexer_opt = request.config.getoption("lexer")
-    if lexer_opt == "all" or lexer_opt == "rust":
+    opts = (
+        request.config.getoption("lexer"),
+        request.config.getoption("parser"),
+        request.config.getoption("sema"),
+    )
+
+    env = os.environ.copy()
+    # Preserva RUSTFLAGS existentes (se houver) e adiciona -A unused
+    existing_flags = env.get("RUSTFLAGS", "")
+    env["RUSTFLAGS"] = f"{existing_flags} -A unused".strip()
+
+    if any(opt in ("all", "rust") for opt in opts):
         print("\n[+] Compilando o binário Rust (release)...")
-        subprocess.run(["cargo", "build", "--release", "-q"], check=True)
+
+        subprocess.run(["cargo", "build", "--release", "-q"], env=env, check=True)

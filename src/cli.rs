@@ -7,6 +7,7 @@ use clap::ValueEnum;
 pub enum CompilerStepStop {
     Lexer,
     Parser,
+    Semantic,
 }
 
 #[derive(Parser)]
@@ -55,4 +56,14 @@ pub struct Args {
     #[arg(name = "output-cst", long)]
     #[clap(default_value_t = false)]
     pub output_cst: bool,
+
+    /// Whether the semantic analyser should output the Abstract Syntax Tree
+    /// as an image.
+    ///
+    /// Only works when `stop-at` is set to `semantic`.
+    ///
+    /// (Disabled by default.)
+    #[arg(name = "output-ast", long)]
+    #[clap(default_value_t = false)]
+    pub output_ast: bool,
 }

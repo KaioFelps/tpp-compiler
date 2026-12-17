@@ -28,12 +28,15 @@ Considere `tppc` o executável final (veja a seção [Compilando](#compilando)).
 
 Utilize a _flag_ `--help` para ter detalhes de todas as opções do compilador. As principais estão listadas
 adiante:
-- `-s <lexer | parser>`: faz com que o compilador execute até o ponto de parada explicitado.
+- `-s <lexer | parser | semantic>`: faz com que o compilador execute até o ponto de parada explicitado.
 - `-k`: faz com que os erros sejam retornados em suas chaves ao invés de mensagens ricas.
 - `-i`: faz com que os identificadores utilizem o subconjunto de identificadores válidos (isso remove
         a maioria dos caracteres utf-8, deixando os poucos que também são aceitos pelas implementações
         em Python).
-- `--output-cst`: imprime a árvore concreta abstrata resultante do *parser*.
+- `--output-cst`: imprime a árvore sintática concreta resultante do *parser* (se `-s parser` também está
+  habilitado).
+- `--output-ast`: imprime a árvore sintática abstrata resultante do analisador sintático (se `-s semantic`
+  também está habilitado).
 
 ### Exemplo
 ```sh
@@ -72,7 +75,7 @@ bubble_sort()
     inteiro: j
     j := 0
     repita
-      se vet[i] > v[j] então
+      se vet[i] > vet[j] então
         inteiro: temp
         temp := vet[i]
         vet[i] := vet[j]
@@ -92,14 +95,18 @@ inteiro principal()
 fim
 ```
 
-A seguinte árvore é gerada:
+A seguinte árvore sintática concreta é gerada (com as *flags* `-s parser --output-cst`):
 <br>
 ![Árvore sintática concreta gerada a partir do código teste.tpp](docs/figuras/teste.tpp.cst.png)
 
+E a seguinte árvore sintática **abstrata** também é gerada (com as *flags* `-s semantic --output-ast`):
+<br>
+![Árvore sintática concreta gerada a partir do código teste.tpp](docs/figuras/teste.tpp.ast.png)
+
 ## Testes
-Para rodar os testes, basta executar os comandos assim como já era feito no template: `pytest -v --lexer rust`.
+Para rodar os testes, basta executar os comandos assim como já era feito no template: `pytest -v --lexer rust --parser rust`.
 Os arquivos de _benchmark_ e demais testes também foram adaptados e podem ser usados normalmente,
-com a opção _lexer_ `rust` onde aplicável.
+com a opção `rust` onde aplicável.
 
 ## Implementações em Python
 Para utilizar as implementações em Python,

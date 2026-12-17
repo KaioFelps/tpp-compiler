@@ -6,11 +6,9 @@ use crate::{
 };
 
 mod cst;
-mod grammar;
-mod graphviz;
+pub mod grammar;
 
 pub use cst::*;
-pub use graphviz::*;
 
 pub struct Parser<'this> {
     tokens: VecDeque<Token<'this>>,
