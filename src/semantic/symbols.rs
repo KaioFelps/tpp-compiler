@@ -56,17 +56,8 @@ pub enum SymbolEntry {
         /// Arrays are represented as [`DataType::ArrayOf`] instances.
         d_type: DataType,
         initialized: bool,
-        reachable: bool,
-        /// The dimensions vector describes the length of each dimension of this variable:
-        /// - a scalar variable would have a `dimensions = vec![1]`;
-        /// - a n-tuple or a n-sized array would have a `dimensions = vec![n]`;
-        /// - an o ⨉ n ⨉ m matrix would have a `dimensions = vec![o, n, m]`; and so on.
-        ///
-        /// ## Note
-        /// An array whose size isn't a literal has `0` in that dimension.
-        dimensions: Vec<usize>,
         decl_span: Span,
-        init_span: Span,
+        is_param: bool,
     },
     Function {
         id: SymbolId,
@@ -74,7 +65,6 @@ pub enum SymbolEntry {
         /// The scope of this function (i.e., the symbols table where its parameters and
         /// top-level locals are stored).
         symbol_table: SymTableId,
-        reachable: bool,
         /// The (symbol) IDs of both functions and variables that this function directly
         /// calls/accesses.
         referenced_symbols: Vec<SymbolId>,

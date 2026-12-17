@@ -138,6 +138,7 @@ impl<'this> SemanticAnalyser<'this> {
         decl_span: Span,
         d_type: &DataType,
         initialized: bool,
+        is_param: bool,
     ) -> SymbolId {
         let id = SymbolId::new();
         let entry = SymbolEntry::Variable {
@@ -145,9 +146,7 @@ impl<'this> SemanticAnalyser<'this> {
             name: name.to_owned(),
             d_type: d_type.clone(),
             initialized,
-            reachable: false,
-            dimensions: dimensions_of(d_type),
-            init_span: if initialized { decl_span.clone() } else { Span::dummy() },
+            is_param,
             decl_span,
         };
         let scope = self.current_scope().into_index();
@@ -170,7 +169,6 @@ impl<'this> SemanticAnalyser<'this> {
             name: name.to_owned(),
             return_type: return_type.clone(),
             symbol_table,
-            reachable: false,
             referenced_symbols: Vec::new(),
             def_span,
         };
@@ -206,18 +204,6 @@ impl<'this> SemanticAnalyser<'this> {
         {
             referenced_symbols.push(sym_id.clone());
         }
-    }
-}
-
-fn dimensions_of(d_type: &DataType) -> Vec<usize> {
-    match d_type {
-        DataType::ArrayOf(inner, len) => {
-            let mut dims = vec![len.unwrap_or(0)];
-            dims.extend(dimensions_of(inner));
-            dims
-        }
-        DataType::Tuple(types) => vec![types.len()],
-        _ => vec![1],
     }
 }
 

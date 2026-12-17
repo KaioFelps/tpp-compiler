@@ -74,7 +74,7 @@ impl<'this> SemanticAnalyser<'this> {
                     DataType::ArrayOf(Box::new(d_type), size)
                 });
 
-            let s_id = self.declare_variable(&name, span.clone(), &d_type, false);
+            let s_id = self.declare_variable(&name, span.clone(), &d_type, false, false);
 
             decls.push(Decl::Var {
                 s_id,
@@ -177,7 +177,7 @@ impl<'this> SemanticAnalyser<'this> {
             match child.non_terminal() {
                 Some(NonTerminal::Param) => {
                     let (ty, name, span) = self.lower_param(child)?;
-                    parameters.push(self.declare_variable(&name, span, &ty, true));
+                    parameters.push(self.declare_variable(&name, span, &ty, true, true));
                 }
                 Some(NonTerminal::Block) => body = Some(self.lower_block_body(child)?),
                 _ => (),
