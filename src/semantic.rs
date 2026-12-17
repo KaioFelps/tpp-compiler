@@ -17,6 +17,7 @@ pub mod symbols;
 #[derive(Debug)]
 pub enum AnalysisOutput {
     Success(Program, Vec<SymbolTable>),
+    SuccessWithWarnings(Program, Vec<SymbolTable>, TppCompilerErrorsBag),
     PartialFailure(Program, Vec<SymbolTable>, TppCompilerErrorsBag),
     Failure(TppCompilerErrorsBag),
 }
@@ -77,7 +78,11 @@ impl<'this> SemanticAnalyser<'this> {
         );
 
         if !self.errors_bag.is_empty() {
-            return AnalysisOutput::PartialFailure(program, self.master_vec, self.errors_bag);
+            if self.errors_bag.has_errors() {
+                return AnalysisOutput::PartialFailure(program, self.master_vec, self.errors_bag);
+            }
+
+            return AnalysisOutput::SuccessWithWarnings(program, self.master_vec, self.errors_bag);
         }
 
         AnalysisOutput::Success(program, self.master_vec)

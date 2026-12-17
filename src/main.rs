@@ -18,7 +18,7 @@ use crate::{
 };
 use anyhow::anyhow;
 use clap::Parser as _;
-use log::{debug, info};
+use log::{debug, error, info};
 use std::{
     collections::HashMap,
     fs::{OpenOptions, exists, read_to_string},
@@ -196,7 +196,7 @@ fn run() -> anyhow::Result<()> {
                         None,
                     );
 
-                    let output_file_warn: TppCompilerError = TppCompilerError::new_parser(
+                    let output_file_warn = TppCompilerError::new_parser(
                         "WAR-SYN-OUTPUT-FILE",
                         args.use_errors_key,
                         format!("{file}.cst.png"),
@@ -228,18 +228,59 @@ fn run() -> anyhow::Result<()> {
             .stop_at_step
             .is_some_and(|stop_at| matches!(stop_at, CompilerStepStop::Semantic));
 
-        let ast = semantically_analyse_source_code(&args, source_code, file, cst)?;
+        let output = semantically_analyse_source_code(&args, source_code, file, cst)?;
 
-        match ast {
-            AnalysisOutput::Success(ast, master_vec) if shall_stop_at_semantic && args.output_ast => {
-                export_ast_graphviz(&args, file, &ast, &master_vec, source_code)?;
-                println!("Exportou ast")
+        let ast;
+        let master_vec;
+
+        match output {
+            AnalysisOutput::Success(program, symbol_tables) => {
+                ast = program;
+                master_vec = symbol_tables;
             }
-            AnalysisOutput::Failure(errors_bag) | AnalysisOutput::PartialFailure(_, _, errors_bag) => {
+            AnalysisOutput::SuccessWithWarnings(program, symbol_tables, warnings_bag) => {
+                ast = program;
+                master_vec = symbol_tables;
+                println!("{warnings_bag}");
+            }
+            AnalysisOutput::PartialFailure(_, _, mut errors_bag) | AnalysisOutput::Failure(mut errors_bag) => {
+                if args.output_ast && shall_stop_at_semantic {
+                    let syntax_tree_gen_warning = TppCompilerError::new_semantic(
+                        "WAR-SEM-NOT-GEN-SYNTAX-TREE",
+                        args.use_errors_key,
+                        file.to_string(),
+                        None,
+                        None,
+                    );
+                    errors_bag.append_error(syntax_tree_gen_warning);
+                }
+
                 return Err(anyhow!(errors_bag));
             }
-            _ => (),
-        };
+        }
+
+        if shall_stop_at_semantic && args.output_ast {
+            if let Err(err) = export_ast_graphviz(&args, file, &ast, &master_vec, source_code) {
+                error!("[run] Deu erro ao tentar exportar a AST com graphviz: {err:?}");
+                let syntax_tree_gen_warning = TppCompilerError::new_semantic(
+                    "WAR-SEM-NOT-GEN-SYNTAX-TREE",
+                    args.use_errors_key,
+                    file.to_string(),
+                    None,
+                    None,
+                );
+                println!("{syntax_tree_gen_warning}");
+            } else {
+                let gen_tree_warn = TppCompilerError::new_semantic(
+                    "WAR-SEM-GEN-SYNTAX-TREE",
+                    args.use_errors_key,
+                    format!("{file}.ast.png"),
+                    None,
+                    None,
+                );
+                println!("{gen_tree_warn}");
+            }
+        }
     }
 
     Ok(())

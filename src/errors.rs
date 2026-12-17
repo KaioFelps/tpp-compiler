@@ -301,6 +301,17 @@ impl TppCompilerError {
 
         None
     }
+
+    pub fn is_warning(&self) -> bool {
+        self.0
+            .key
+            .get(..4)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("WAR-"))
+    }
+
+    pub fn is_error(&self) -> bool {
+        !self.is_warning()
+    }
 }
 
 impl Display for TppCompilerError {
@@ -446,6 +457,14 @@ impl TppCompilerErrorsBag {
                 .map(|s| (s.get_line(), s.get_col()))
                 .unwrap_or((0, 0))
         });
+    }
+
+    pub fn has_errors(&self) -> bool {
+        self.0.iter().any(TppCompilerError::is_error)
+    }
+
+    pub fn has_warnings(&self) -> bool {
+        self.0.iter().any(TppCompilerError::is_warning)
     }
 }
 
