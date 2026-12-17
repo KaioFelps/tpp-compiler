@@ -241,7 +241,12 @@ fn run() -> anyhow::Result<()> {
             AnalysisOutput::SuccessWithWarnings(program, symbol_tables, warnings_bag) => {
                 ast = program;
                 master_vec = symbol_tables;
-                println!("{warnings_bag}");
+
+                if !args.omit_warnings {
+                    println!("{warnings_bag}");
+                } else {
+                    warn!("[run::{file}] Warnings omitidos pela flag --omit-warnings:\n{warnings_bag}");
+                }
             }
             AnalysisOutput::PartialFailure(_, _, mut errors_bag) | AnalysisOutput::Failure(mut errors_bag) => {
                 if args.output_ast && shall_stop_at_semantic {

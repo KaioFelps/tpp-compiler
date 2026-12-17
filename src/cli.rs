@@ -66,4 +66,11 @@ pub struct Args {
     #[arg(name = "output-ast", long)]
     #[clap(default_value_t = false)]
     pub output_ast: bool,
+
+    /// Stops the compiler form emitting warnings — but still lets it emit errors.
+    ///
+    /// (Disabled by default.)
+    #[arg(name = "omit-warnings", long, short)]
+    #[clap(default_value_t = false)]
+    pub omit_warnings: bool,
 }
