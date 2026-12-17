@@ -59,50 +59,50 @@ impl SemanticAnalyser {
         }
     }
 
-    pub fn get_symbols_table_mut(&mut self, id: SymTableId) -> Option<&mut SymbolTable> {
+    pub(crate) fn get_symbols_table_mut(&mut self, id: SymTableId) -> Option<&mut SymbolTable> {
         self.master_vec.get_mut(id.into_index())
     }
 
-    pub fn emit_error(&mut self, error: TppCompilerError) {
+    pub(crate) fn emit_error(&mut self, error: TppCompilerError) {
         self.errors_bag.append_error(error);
     }
 
-    fn generate_error<T: ToString>(&self, key: T, span: Option<Span>) -> TppCompilerError {
-        TppCompilerError::new_semantic(key, self.force_error_key, self.source_code_file.clone(), span, None)
+    pub(crate) fn generate_error<T: ToString>(&self, key: T, span: Option<Span>) -> TppCompilerError {
+        TppCompilerError::new_semantic(key, self.force_error_key, self.source_code_file.to_string(), span, None)
     }
 
-    fn generate_unexpected_err(&self, node: &CstNode<'_>) -> TppCompilerError {
+    pub(crate) fn generate_unexpected_err(&self, node: &CstNode<'_>) -> TppCompilerError {
         let node_span = node.into();
         self.generate_error("ERR-SEM-INESPERADO", Some(node_span))
     }
 
-    fn current_scope(&self) -> SymTableId {
+    pub(crate) fn current_scope(&self) -> SymTableId {
         self.scope_stack
             .last()
             .cloned()
             .expect("Error: the global scope should never be popped and thus the scope_stack should never be empty.")
     }
 
-    fn new_table(&mut self) -> SymTableId {
+    pub(crate) fn new_table(&mut self) -> SymTableId {
         let id = SymTableId(self.master_vec.len() as u32);
         self.master_vec.push(SymbolTable::new_child_of(self.current_scope()));
         id
     }
 
     /// Creates a new scope nested in the current one and enters it.
-    pub fn enter_new_scope(&mut self) -> SymTableId {
+    pub(crate) fn enter_new_scope(&mut self) -> SymTableId {
         let id = self.new_table();
         self.scope_stack.push(id);
         id
     }
 
     /// Enters a scope that already exists (e.g., the one that [`declare_function`](Self::declare_function) created).
-    pub fn enter_existing_scope(&mut self, id: SymTableId) {
+    pub(crate) fn enter_existing_scope(&mut self, id: SymTableId) {
         self.scope_stack.push(id);
     }
 
     /// Leaves the innermost scope. (I.e., goes one scope up.)
-    pub fn exit_current_scope(&mut self) {
+    pub(crate) fn exit_current_scope(&mut self) {
         if self.scope_stack.len() <= 1 {
             error!("[Semantic Analyser :: exit_scope] tentou sair do escopo global, mas isso não deveria acontecer.");
             return;
@@ -112,7 +112,13 @@ impl SemanticAnalyser {
     }
 
     /// Declares a variable (or parameter) in the current scope (symbol table).
-    pub fn declare_variable(&mut self, name: &str, decl_span: Span, d_type: &DataType, initialized: bool) -> SymbolId {
+    pub(crate) fn declare_variable(
+        &mut self,
+        name: &str,
+        decl_span: Span,
+        d_type: &DataType,
+        initialized: bool,
+    ) -> SymbolId {
         let id = SymbolId::new();
         let entry = SymbolEntry::Variable {
             id: id.clone(),
@@ -131,7 +137,12 @@ impl SemanticAnalyser {
 
     /// Declares a function in the current scope and creates the scope
     /// of its parameters and body (without entering it).
-    pub fn declare_function(&mut self, name: &str, def_span: Span, return_type: &DataType) -> (SymbolId, SymTableId) {
+    pub(crate) fn declare_function(
+        &mut self,
+        name: &str,
+        def_span: Span,
+        return_type: &DataType,
+    ) -> (SymbolId, SymTableId) {
         let id = SymbolId::new();
         let symbol_table = self.new_table();
         let entry = SymbolEntry::Function {
@@ -151,7 +162,7 @@ impl SemanticAnalyser {
     // todo: rename to resolve_symbol
     /// Finds the symbol (variable or function) the name refers to from the current
     /// scope or bubbling up until the global one.
-    pub fn resolve(&self, name: &str) -> Option<SymbolId> {
+    pub(crate) fn resolve(&self, name: &str) -> Option<SymbolId> {
         let mut scope = Some(self.current_scope());
         while let Some(id) = scope {
             let table = &self.master_vec[id.into_index()];
