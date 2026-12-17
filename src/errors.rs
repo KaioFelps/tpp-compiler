@@ -289,10 +289,17 @@ impl TppCompilerError {
 
     /// Appends an extra argument to the error if (and only if) it's a [`ErrorKind::Semantic`].
     pub fn set_extra_arg<V: ToString>(&mut self, key: &'static str, value: V) {
-        match &mut self.0.kind {
-            ErrorKind::Semantic { args, .. } => args.push((key, value.to_string())),
-            _ => (),
+        if let ErrorKind::Semantic { args, .. } = &mut self.0.kind {
+            args.push((key, value.to_string()))
         };
+    }
+
+    pub fn get_current_span(&self) -> Option<&Span> {
+        if let ErrorKind::Semantic { current_span, .. } = &self.0.kind {
+            return current_span.as_ref();
+        }
+
+        None
     }
 }
 
@@ -431,6 +438,14 @@ impl TppCompilerErrorsBag {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    pub fn sort_by_span(&mut self) {
+        self.0.sort_by_key(|err| {
+            err.get_current_span()
+                .map(|s| (s.get_line(), s.get_col()))
+                .unwrap_or((0, 0))
+        });
     }
 }
 
