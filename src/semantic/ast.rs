@@ -83,6 +83,8 @@ pub enum Decl {
         d_type: DataType,
         d_type_cast: Option<DataType>,
         span: Span,
+        /// Expressions of length of each dimension of this variable (if it's an array) as declared
+        dimensions: Vec<Expr>,
     },
     VarInit {
         /// The variables that are being initialized.

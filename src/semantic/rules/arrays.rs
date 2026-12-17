@@ -11,21 +11,9 @@ fn check_arrays(ctx: &mut RuleContext, program: &Program) {
     for decl in &program.declarations {
         match decl {
             Decl::Var {
-                identifier,
-                d_type,
-                span,
-                ..
+                identifier, dimensions, ..
             } => {
-                // 4.2: ensures dimensions are constant positive (i.e., <= 0) integers in declarations (only)
-                for dimension in array_dims(d_type) {
-                    if dimension.is_some_and(|dimension| dimension == 0) {
-                        ctx.emit(
-                            "ERR-SEM-ARRAY-INDEX-OUT-OF-RANGE",
-                            Some(span.clone()),
-                            &[("var", identifier.clone())],
-                        );
-                    }
-                }
+                check_var_decl_dimensions(ctx, identifier, dimensions);
             }
             Decl::VarInit {
                 targets,
@@ -47,21 +35,10 @@ fn visit_block_arrays(ctx: &mut RuleContext, block: &Block) {
             Statement::Decl(decls) => {
                 for decl in decls {
                     if let Decl::Var {
-                        identifier,
-                        d_type,
-                        span,
-                        ..
+                        identifier, dimensions, ..
                     } = decl
                     {
-                        for dimension in array_dims(d_type) {
-                            if dimension.is_some_and(|dimension| dimension == 0) {
-                                ctx.emit(
-                                    "ERR-SEM-ARRAY-INDEX-OUT-OF-RANGE",
-                                    Some(span.clone()),
-                                    &[("var", identifier.clone())],
-                                );
-                            }
-                        }
+                        check_var_decl_dimensions(ctx, identifier, dimensions);
                     }
                 }
             }
@@ -244,6 +221,35 @@ fn visit_expr_arrays(ctx: &mut RuleContext, expr: &Expr, allow_array_init: bool)
             }
         }
         Expr::Literal(_, _) => {}
+    }
+}
+
+fn check_var_decl_dimensions(ctx: &mut RuleContext, identifier: &str, dimensions: &[Expr]) {
+    for dim_expr in dimensions {
+        // handle cases where the index is the result of another array access (e.g.: `v[u[1.5]]`)
+        visit_expr_arrays(ctx, dim_expr, false);
+
+        // 4.1: the size of the dimension must be an integer
+        let dim_ty = ctx.infer_type(dim_expr);
+        if !matches!(dim_ty, DataType::Integer | DataType::Unresolved) {
+            ctx.emit(
+                "ERR-SEM-ARRAY-INDEX-NOT-INT",
+                Some(dim_expr.span()),
+                &[("var", identifier.to_string())],
+            );
+            continue;
+        }
+
+        // 4.2: const sizes in the declaration stmts must be > 0
+        if let Some(const_val) = eval_const_int(dim_expr, ctx.source_code)
+            && const_val <= 0
+        {
+            ctx.emit(
+                "ERR-SEM-ARRAY-INDEX-OUT-OF-RANGE",
+                Some(dim_expr.span()),
+                &[("var", identifier.to_string())],
+            );
+        }
     }
 }
 

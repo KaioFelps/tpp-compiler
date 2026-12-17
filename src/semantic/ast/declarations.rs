@@ -59,15 +59,17 @@ impl<'this> SemanticAnalyser<'this> {
 
             // `v[2][3]` becomes ArrayOf(ArrayOf(base, 3), 2);
             // a non-literal (e.g. an expression) size becomes `None`.
-            let dimensions = var
-                .children()
-                .iter()
-                .filter(|child| child.is_of_non_terminal(&NonTerminal::Expr))
-                .map(try_parse_const_usize_silently)
-                .collect::<Vec<_>>();
+            let mut dimension_exprs = Vec::new();
+            let mut dimension_actual_sizes = Vec::new();
+            for child in var.children() {
+                if child.is_of_non_terminal(&NonTerminal::Expr) {
+                    dimension_actual_sizes.push(try_parse_const_usize_silently(child));
+                    dimension_exprs.push(self.lower_expr(child)?);
+                }
+            }
 
             // this is how we format the multiple dimensions in `DataType::ArrayOf` instances
-            let d_type = dimensions
+            let d_type = dimension_actual_sizes
                 .into_iter()
                 .rev()
                 .fold(base_data_type.clone(), |d_type, size| {
@@ -82,6 +84,7 @@ impl<'this> SemanticAnalyser<'this> {
                 d_type,
                 d_type_cast: None,
                 span,
+                dimensions: dimension_exprs,
             });
         }
         Ok(decls)
