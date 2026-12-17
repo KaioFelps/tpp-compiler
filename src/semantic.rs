@@ -10,13 +10,13 @@ use crate::{
     span::Span,
 };
 
-mod ast;
-mod symbols;
+pub mod ast;
+pub mod symbols;
 
 #[derive(Debug)]
 pub enum AstOutput {
-    Success(Program),
-    PartialFailure(Program, TppCompilerErrorsBag),
+    Success(Program, Vec<SymbolTable>),
+    PartialFailure(Program, Vec<SymbolTable>, TppCompilerErrorsBag),
     Failure(TppCompilerErrorsBag),
 }
 
@@ -47,19 +47,15 @@ impl SemanticAnalyser {
     /// Tries to tree-shake the `cst_root` into an AST. If it results in a (partial) failure,
     /// the current error bag is taken away from this semantic analyser, but it may still be used
     /// to analyse the AST.
-    pub fn build_ast(&mut self, cst_root: CstNode<'_>) -> AstOutput {
-        match tree_shake(self, cst_root) {
-            Ok(program) if self.errors_bag.is_empty() => AstOutput::Success(program),
-            Ok(program) => AstOutput::PartialFailure(program, self.take_errors()),
+    pub fn into_ast(mut self, cst_root: CstNode<'_>) -> AstOutput {
+        match tree_shake(&mut self, cst_root) {
+            Ok(program) if self.errors_bag.is_empty() => AstOutput::Success(program, self.master_vec),
+            Ok(program) => AstOutput::PartialFailure(program, self.master_vec, self.errors_bag),
             Err(err) => {
                 self.emit_error(err);
-                AstOutput::Failure(self.take_errors())
+                AstOutput::Failure(self.errors_bag)
             }
         }
-    }
-
-    fn take_errors(&mut self) -> TppCompilerErrorsBag {
-        std::mem::replace(&mut self.errors_bag, TppCompilerErrorsBag::new())
     }
 
     pub fn get_symbols_table_mut(&mut self, id: SymTableId) -> Option<&mut SymbolTable> {
@@ -95,7 +91,7 @@ impl SemanticAnalyser {
     /// Creates a new scope nested in the current one and enters it.
     pub fn enter_new_scope(&mut self) -> SymTableId {
         let id = self.new_table();
-        self.scope_stack.push(id.clone());
+        self.scope_stack.push(id);
         id
     }
 
