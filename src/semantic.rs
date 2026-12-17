@@ -1,4 +1,4 @@
-use log::error;
+use log::{debug, error};
 
 use crate::{
     errors::{TppCompilerError, TppCompilerErrorsBag},
@@ -15,7 +15,7 @@ mod rules;
 pub mod symbols;
 
 #[derive(Debug)]
-pub enum AstOutput {
+pub enum AnalysisOutput {
     Success(Program, Vec<SymbolTable>),
     PartialFailure(Program, Vec<SymbolTable>, TppCompilerErrorsBag),
     Failure(TppCompilerErrorsBag),
@@ -47,30 +47,30 @@ impl<'this> SemanticAnalyser<'this> {
         }
     }
 
-    /// Tries to tree-shake the `cst_root` into an AST. If it results in a (partial) failure,
-    /// the current error bag is taken away from this semantic analyser, but it may still be used
-    /// to analyse the AST.
-    pub fn into_ast(mut self, cst_root: CstNode<'_>) -> AstOutput {
-        match tree_shake(&mut self, cst_root) {
-            Ok(program) if self.errors_bag.is_empty() => AstOutput::Success(program, self.master_vec),
-            Ok(program) => AstOutput::PartialFailure(program, self.master_vec, self.errors_bag),
+    /// Tries to tree-shake the `cst_root` into an AST and perform semantic checks over it.
+    pub fn analyse(mut self, cst_root: CstNode<'_>) -> AnalysisOutput {
+        let program = match tree_shake(&mut self, cst_root) {
+            Ok(program) => program,
             Err(err) => {
                 self.emit_error(err);
-                AstOutput::Failure(self.errors_bag)
+                return AnalysisOutput::Failure(self.errors_bag);
             }
+        };
+
+        run_semantic_rules(
+            &program,
+            &self.master_vec,
+            self.source_code,
+            self.source_code_file,
+            self.force_error_key,
+            &mut self.errors_bag,
+        );
+
+        if !self.errors_bag.is_empty() {
+            return AnalysisOutput::PartialFailure(program, self.master_vec, self.errors_bag);
         }
-    }
 
-    pub(crate) fn get_source_code_snippet(&self, span: &Span) -> &'this str {
-        span.slice(self.source_code)
-    }
-
-    pub(crate) fn get_symbols_table(&mut self, id: SymTableId) -> Option<&SymbolTable> {
-        self.master_vec.get(id.into_index())
-    }
-
-    pub(crate) fn get_symbols_table_mut(&mut self, id: SymTableId) -> Option<&mut SymbolTable> {
-        self.master_vec.get_mut(id.into_index())
+        AnalysisOutput::Success(program, self.master_vec)
     }
 
     pub(crate) fn emit_error(&mut self, error: TppCompilerError) {
@@ -195,4 +195,28 @@ fn dimensions_of(d_type: &DataType) -> Vec<usize> {
         DataType::Tuple(types) => vec![types.len()],
         _ => vec![1],
     }
+}
+
+fn run_semantic_rules(
+    program: &Program,
+    symbol_tables: &[SymbolTable],
+    source_code: &str,
+    source_code_file: &str,
+    force_error_key: bool,
+    errors_bag: &mut TppCompilerErrorsBag,
+) {
+    let mut ctx = rules::RuleContext {
+        errors_bag,
+        source_code,
+        source_code_file,
+        force_error_key,
+        symbol_tables,
+    };
+
+    for (name, rule) in rules::get_semantic_rules() {
+        debug!("[SemanticAnalyser] Rodando o validador de regra semântica \"{name}\".",);
+        rule(&mut ctx, program);
+    }
+
+    ctx.errors_bag.sort_by_span();
 }

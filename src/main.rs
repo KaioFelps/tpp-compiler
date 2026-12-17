@@ -13,7 +13,7 @@ use crate::{
     graphviz::{export_ast_graphviz, export_cst_graphviz},
     lexer::{Lexer, ManualDFALexer},
     parser::{CstNode, Parser, ParserOutput},
-    semantic::{AstOutput, SemanticAnalyser},
+    semantic::{AnalysisOutput, SemanticAnalyser},
     token::Token,
 };
 use anyhow::anyhow;
@@ -134,12 +134,12 @@ fn semantically_analyse_source_code(
     code: &str,
     file: &str,
     cst_root: CstNode<'_>,
-) -> anyhow::Result<AstOutput> {
+) -> anyhow::Result<AnalysisOutput> {
     info!("[semantically_analyse_source_code::{file}] Instanciado o analisador semântico para iniciar a análise");
     let analyser = SemanticAnalyser::new(args.use_errors_key, code, file);
 
     debug!("[semantically_analyse_source_code::{file}] Iniciando a análise semântica do arquivo");
-    let result = analyser.into_ast(cst_root);
+    let result = analyser.analyse(cst_root);
     debug!("[semantically_analyse_source_code::{file}] Finalizado a análise semântica e geração de AST do arquivo");
 
     Ok(result)
@@ -231,11 +231,11 @@ fn run() -> anyhow::Result<()> {
         let ast = semantically_analyse_source_code(&args, source_code, file, cst)?;
 
         match ast {
-            AstOutput::Success(ast, master_vec) if shall_stop_at_semantic && args.output_ast => {
+            AnalysisOutput::Success(ast, master_vec) if shall_stop_at_semantic && args.output_ast => {
                 export_ast_graphviz(&args, file, &ast, &master_vec, source_code)?;
                 println!("Exportou ast")
             }
-            AstOutput::Failure(errors_bag) | AstOutput::PartialFailure(_, _, errors_bag) => {
+            AnalysisOutput::Failure(errors_bag) | AnalysisOutput::PartialFailure(_, _, errors_bag) => {
                 return Err(anyhow!(errors_bag));
             }
             _ => (),
