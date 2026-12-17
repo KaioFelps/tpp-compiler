@@ -8,7 +8,7 @@ use crate::{
     token::{CanBeOfKind, TokenKind},
 };
 
-impl SemanticAnalyser {
+impl<'this> SemanticAnalyser<'this> {
     /// Gets the first child of `node` or else generates a semantic [`TppCompilerError`].
     pub(super) fn get_first_child<'a, 't>(&mut self, node: &'a CstNode<'t>) -> TppResult<&'a CstNode<'t>> {
         node.children()

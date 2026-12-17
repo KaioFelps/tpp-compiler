@@ -10,7 +10,7 @@ use crate::{
     token::{CanBeOfKind, TokenKind},
 };
 
-impl SemanticAnalyser {
+impl<'this> SemanticAnalyser<'this> {
     pub(super) fn lower_declaration(&mut self, node: &CstNode<'_>) -> TppResult<Vec<Decl>> {
         let inner = self.get_first_child(node)?;
         match inner.non_terminal() {

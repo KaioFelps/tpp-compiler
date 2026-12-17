@@ -8,7 +8,7 @@ use crate::{
     token::TokenKind,
 };
 
-impl SemanticAnalyser {
+impl<'this> SemanticAnalyser<'this> {
     /// Walks the right-recursive `Block ::= Action FIM_DE_SENTENCA Block | ε` chain
     /// iteratively, in the **current** scope.
     pub(super) fn lower_block_body(&mut self, node: &CstNode<'_>) -> TppResult<Vec<Statement>> {

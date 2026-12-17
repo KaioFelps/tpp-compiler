@@ -9,7 +9,7 @@ use crate::{
     token::TokenKind,
 };
 
-impl SemanticAnalyser {
+impl<'this> SemanticAnalyser<'this> {
     /// Lowers every [`Expr`] under `node`, descending into `ExprList`s ([`Vec<Expr>`]).
     /// (This ignores punctuations).
     pub(super) fn collect_exprs(&mut self, node: &CstNode<'_>) -> TppResult<Vec<Expr>> {
