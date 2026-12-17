@@ -4,6 +4,7 @@ use crate::{
     semantic::{
         SemanticAnalyser,
         ast::{BinaryOperator, DataType, Expr, UnaryOperator},
+        symbols::SymbolId,
     },
     span::Span,
     token::TokenKind,
@@ -193,8 +194,15 @@ impl<'this> SemanticAnalyser<'this> {
 
     pub(super) fn lower_func_call(&mut self, node: &CstNode<'_>) -> TppResult<Expr> {
         let (name, _) = self.get_ident_of_node(node)?;
-        let span = node.into();
-        let s_id = self.resolve_or_report(&name, &span, "ERR-SEM-CALL-FUNC-NOT-DECL", "func");
+        let span: Span = node.into();
+
+        let s_id = if name == "principal" && self.resolve("principal").is_none() {
+            let err = self.generate_error("ERR-SEM-CALL-FUNC-MAIN-NOT-ALLOWED", Some(span.clone()));
+            self.emit_error(err);
+            SymbolId::new()
+        } else {
+            self.resolve_or_report(&name, &span, "ERR-SEM-CALL-FUNC-NOT-DECL", "func")
+        };
 
         self.record_reference(&s_id);
 
