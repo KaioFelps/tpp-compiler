@@ -1,8 +1,7 @@
 # Compilador T++ Rust
 
-Para o relatório da primeira parte do trabalho, dirija-se ao arquivo [Relatório 1.pdf](./Relatório%201.pdf).
-(O código LaTeX do relatório está no diretório `./reports/`.) Para as notas de implementação tomadas durante
-o desenvolvimento, veja o arquivo [rust-impl.md](./rust-impl.md).
+Implementação de compilador da linguagem TPP/T++ em Rust, com um *parser* LL(1) e geração de código
+*llvm-backed*.
 
 > [!WARNING]
 > Parte do código-fonte Rust pode estar misturado com o código-fonte Python.
